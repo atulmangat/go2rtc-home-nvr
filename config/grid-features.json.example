@@ -1,0 +1,7 @@
+{
+  "yoloEnabled": false,
+  "model": "yolo11s.pt",
+  "conf": 0.35,
+  "imgsz": 1280,
+  "classes": [0, 2, 3, 5, 7, 15, 16]
+}

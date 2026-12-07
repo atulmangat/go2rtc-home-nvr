@@ -1,0 +1,19 @@
+{
+  "name": "Home Cameras",
+  "short_name": "Cameras",
+  "description": "Private on-demand live camera viewer with PTZ and siren controls",
+  "start_url": "/mobile",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#090d16",
+  "theme_color": "#090d16",
+  "icons": [
+    {
+      "src": "/mobile/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,0 +1,36 @@
+# ==============================================================================
+# go2rtc Configuration Example
+# Copy to go2rtc/go2rtc.yaml and replace placeholders with your camera streams.
+#
+# SECURITY: Keep api.listen and rtsp.listen bound to 127.0.0.1 so go2rtc is
+# never directly exposed to your LAN or the internet. All external access goes
+# through server/lan-proxy.mjs.
+# ==============================================================================
+
+api:
+  listen: "127.0.0.1:1984"
+
+rtsp:
+  listen: "127.0.0.1:8554"
+
+webrtc:
+  listen: ":8555"
+
+streams:
+  # Example 1: Xiaomi / Mi Home camera via go2rtc's native xiaomi:// integration
+  # See https://github.com/AlexxIT/go2rtc#source-xiaomi for obtaining DID & tokens.
+  "Front Door":
+    - "xiaomi://YOUR_MI_REGION:YOUR_MI_USER_ID:YOUR_PASS_TOKEN@YOUR_CAMERA_DID?model=chuangmi.camera.069a01&video=2"
+
+  # Example 2: Standard RTSP IP camera (Hikvision, Tapo, Reolink, Wyze, etc.)
+  "Backyard":
+    - "rtsp://username:password@192.168.1.51:554/stream1"
+
+  "Driveway":
+    - "rtsp://username:password@192.168.1.52:554/stream1"
+
+  "Patio":
+    - "rtsp://username:password@192.168.1.53:554/stream1"
+
+  # Composite 2x2 NVENC grid stream published locally by server/grid-stream.mjs
+  grid:

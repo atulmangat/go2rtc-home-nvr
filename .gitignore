@@ -1,0 +1,41 @@
+# Secrets & runtime configuration (NEVER commit)
+.env
+.env.*
+!.env.example
+go2rtc/go2rtc.yaml
+go2rtc/go2rtc.exe
+go2rtc/go2rtc
+server/api-key.txt
+server/auth-bans.json
+server/webview-stats.json
+server/grid-features.json
+server/siren_*.wav
+
+# Runtime state, logs & recordings
+logs/
+recordings/
+backup/status.json
+backup/backup.pid
+
+# Android TV build artifacts & signing keys
+android-tv/key.jks
+android-tv/*.keystore
+android-tv/*.apk
+android-tv/*.idsig
+android-tv/build/
+
+# Python / YOLO environment & model weights
+yolo/.venv/
+yolo/*.pt
+yolo/__pycache__/
+**/__pycache__/
+*.pyc
+
+# OS / Editor / Backup files
+.DS_Store
+Thumbs.db
+*.bak
+*.bak*
+*.log
+*.tmp
+node_modules/

@@ -1,0 +1,139 @@
+# Setup & Deployment Guide
+
+This guide walks through setting up **Mi Cameras Home NVR** from scratch on Windows 10/11 (with optional Android TV app and Cloudflare Tunnel remote access).
+
+---
+
+## 1. Prerequisites
+
+Install the following tools and ensure they are on your system `PATH`:
+
+1. **Node.js 20+** — [nodejs.org](https://nodejs.org/) (no `npm install` required).
+2. **FFmpeg** — Full build with `hevc_nvenc` (NVIDIA GPU) or `libx265`/`libx264` (CPU). On Windows: `winget install Gyan.FFmpeg` or `scoop install ffmpeg`.
+3. **go2rtc** — Download `go2rtc_win64.zip` from [AlexxIT/go2rtc Releases](https://github.com/AlexxIT/go2rtc/releases) and extract `go2rtc.exe` to:
+   ```text
+   mi-cameras-home-nvr/go2rtc/go2rtc.exe
+   ```
+
+---
+
+## 2. Configure Cameras (`go2rtc/go2rtc.yaml`)
+
+Copy the sanitized template:
+
+```powershell
+Copy-Item .\config\go2rtc.yaml.example .\go2rtc\go2rtc.yaml
+```
+
+Edit `go2rtc/go2rtc.yaml`:
+- Replace the placeholder camera URLs with your Xiaomi (`xiaomi://...`) or RTSP (`rtsp://...`) streams.
+- **Keep `api.listen: "127.0.0.1:1984"` and `rtsp.listen: "127.0.0.1:8554"`** so `go2rtc` is never exposed directly to the network.
+- Keep the empty `grid:` stream entry so `server/grid-stream.mjs` can publish the 2×2 composite stream to it.
+
+Set your camera names to match `go2rtc.yaml` via the `CAMERAS` environment variable (comma-separated, up to 4 cameras for the 2×2 grid):
+
+```powershell
+$env:CAMERAS = "Front Door,Backyard,Driveway,Patio"
+```
+
+---
+
+## 3. Start All Services
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\start-all.ps1
+```
+
+This launches 4 supervised background processes:
+1. `go2rtc` (`127.0.0.1:1984`, `127.0.0.1:8554`)
+2. `server/lan-proxy.mjs` (`0.0.0.0:1985`)
+3. `server/grid-stream.mjs` (publishes `rtsp://127.0.0.1:8554/grid`)
+4. `backup/backup-daemon.mjs` (records to `recordings/`)
+
+### First-Run API Key
+On first startup, `server/lan-proxy.mjs` automatically creates a 32-byte random hex API key in `server/api-key.txt`. Use this key to sign in at:
+
+```text
+http://<YOUR_PC_LAN_IP>:1985/mobile
+```
+
+To stop all services cleanly:
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\stop-all.ps1
+```
+
+---
+
+## 4. Headless Boot Autostart (Windows Task Scheduler)
+
+To run all 4 services invisibly on Windows startup (without open PowerShell windows):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File .\scripts\install-autostart.ps1
+```
+
+This registers 4 scheduled tasks (`MiCameras-go2rtc`, `MiCameras-Proxy`, `MiCameras-Grid`, `MiCameras-Backup`) backed by `scripts/run-service-headless.vbs` and `scripts/start-service.ps1` (which automatically restarts any service if it exits unexpectedly).
+
+---
+
+## 5. Build & Install the Android TV App (33 KB APK)
+
+### Requirements
+- JDK 11+ (`javac`, `keytool`)
+- Android SDK Build-Tools (`aapt2`, `d8`, `zipalign`, `apksigner`) and `android.jar` (API 33/34)
+- `adb` (Android Platform-Tools)
+
+### Build Steps
+1. Open `android-tv/build-windows.sh` (Windows Git Bash / MSYS2) or `android-tv/build.sh` (Linux/macOS).
+2. Set `SERVER_URL` to your NVR PC's static LAN URL (e.g., `http://192.168.1.100:1985`), and ensure `API_KEY` is passed or read from `../server/api-key.txt`.
+3. Run the build script:
+   ```bash
+   cd android-tv
+   ./build-windows.sh
+   ```
+   The script generates a local signing keystore (`android-tv/key.jks`, gitignored) on first run and outputs a signed APK (~33 KB).
+4. Sideload to your Android TV over Wi-Fi ADB:
+   ```bash
+   adb connect <ANDROID_TV_IP>:5555
+   adb install -r build/mi-cameras-tv.apk
+   ```
+
+---
+
+## 6. Remote Access Over HTTPS (Cloudflare Tunnel)
+
+Never forward port `1985` directly on your router over plain HTTP. Use **Cloudflare Tunnel** (`cloudflared`) to terminate TLS 1.3 cleanly with zero open router ports:
+
+1. Create a tunnel in Cloudflare Zero Trust pointing `https://cams.yourdomain.com` → `http://127.0.0.1:1985`.
+2. Enable **WebSockets** and **TLS 1.3** in Cloudflare SSL/TLS settings.
+3. Access `https://cams.yourdomain.com/mobile` from iOS Safari or Android Chrome and tap **Add to Home Screen** to install as a full-screen PWA.
+
+`server/lan-proxy.mjs` automatically detects `X-Forwarded-Proto: https` and enables `Secure` cookies and `Strict-Transport-Security` (HSTS).
+
+---
+
+## 7. Optional: Local Weather / AQI HUD Widget
+
+The local AQI/weather endpoint (`/api/aqi`) is **disabled by default** in the open-source release so no location coordinates are hardcoded. To enable it, set these environment variables before starting `lan-proxy.mjs`:
+
+```env
+AQI_PLACE=San Francisco
+AQI_LAT=37.7749
+AQI_LON=-122.4194
+AQI_TIMEZONE=auto
+```
+
+---
+
+## 8. Optional: YOLO11s Object Detection Overlay
+
+1. Create a Python virtual environment inside `yolo/`:
+   ```powershell
+   python -m venv yolo\.venv
+   .\yolo\.venv\Scripts\pip install -r yolo\requirements.txt
+   ```
+2. Copy the feature config template:
+   ```powershell
+   Copy-Item .\config\grid-features.json.example .\server\grid-features.json
+   ```
+3. Set `"yoloEnabled": true` in `server/grid-features.json` and restart the grid service.

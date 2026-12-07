@@ -1,0 +1,1241 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+  <meta name="theme-color" content="#060911">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Cameras">
+  <link rel="manifest" href="/mobile/manifest.webmanifest">
+  <link rel="icon" type="image/svg+xml" href="/mobile/icon.svg">
+  <link rel="apple-touch-icon" href="/mobile/icon.svg">
+  <title>Home Cameras</title>
+  <style>
+    :root {
+      --bg: #060911;
+      --bg-elev: #0d1322;
+      --card: rgba(17, 24, 39, 0.78);
+      --card-solid: #111827;
+      --surface: rgba(30, 41, 59, 0.72);
+      --surface-hover: rgba(51, 65, 85, 0.85);
+      --border: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.15);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --accent: #34d399;
+      --accent-soft: rgba(52, 211, 153, 0.14);
+      --danger: #ef4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --warn: #fbbf24;
+      --warn-soft: rgba(251, 191, 36, 0.16);
+      --radius-lg: 18px;
+      --radius-md: 14px;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; padding: 0; height: 100%;
+      background: var(--bg); color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      overscroll-behavior: none;
+    }
+    body {
+      display: flex; flex-direction: column;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      background-image: radial-gradient(ellipse 80% 45% at 50% -10%, rgba(16, 185, 129, 0.10), transparent);
+    }
+    .hidden { display: none !important; }
+    button { font-family: inherit; }
+    svg { display: block; flex-shrink: 0; }
+
+    /* ---- Login Screen ---- */
+    #loginView {
+      flex: 1; display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+      background:
+        radial-gradient(circle at 50% 18%, rgba(52, 211, 153, 0.14), transparent 50%),
+        radial-gradient(circle at 80% 85%, rgba(59, 130, 246, 0.08), transparent 45%);
+    }
+    .login-card {
+      width: 100%; max-width: 380px;
+      background: rgba(13, 19, 34, 0.88);
+      backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px);
+      border: 1px solid var(--border-strong);
+      border-radius: 24px; padding: 30px 24px 26px;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.65);
+    }
+    .login-logo {
+      width: 60px; height: 60px; margin: 0 auto 16px; display: block;
+      border-radius: 16px;
+      box-shadow: 0 10px 28px rgba(52, 211, 153, 0.22);
+    }
+    .login-card h1 {
+      margin: 0 0 6px; font-size: 22px; text-align: center; font-weight: 700; letter-spacing: -0.02em;
+    }
+    .login-card p {
+      margin: 0 0 24px; font-size: 13px; color: var(--muted); text-align: center; line-height: 1.45;
+    }
+    .input-wrap { position: relative; margin-bottom: 14px; }
+    .input-wrap input {
+      width: 100%; padding: 14px 48px 14px 16px;
+      background: rgba(6, 9, 17, 0.85); color: var(--text);
+      border: 1px solid var(--border-strong); border-radius: 14px;
+      font-size: 15px; letter-spacing: 0.02em; outline: none;
+      transition: border-color 0.18s, box-shadow 0.18s;
+    }
+    .input-wrap input:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px rgba(52, 211, 153, 0.16);
+    }
+    .toggle-vis {
+      position: absolute; right: 8px; top: 50%; transform: translateY(-50%);
+      background: none; border: 0; color: var(--muted); padding: 8px; cursor: pointer;
+      border-radius: 8px;
+    }
+    .btn-primary {
+      width: 100%; padding: 14px; border: 0; border-radius: 14px;
+      background: linear-gradient(135deg, #34d399, #10b981);
+      color: #032215; font-weight: 700; font-size: 15px;
+      cursor: pointer; transition: transform 0.12s, opacity 0.15s;
+      box-shadow: 0 8px 24px rgba(16, 185, 129, 0.28);
+    }
+    .btn-primary:active { transform: scale(0.985); opacity: 0.92; }
+    .btn-primary:disabled { opacity: 0.5; cursor: not-allowed; }
+    .login-err {
+      margin-top: 12px; font-size: 13px; color: #fca5a5; text-align: center; min-height: 18px;
+      font-weight: 500;
+    }
+    .sec-foot {
+      margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--border);
+      display: flex; align-items: center; justify-content: center; gap: 6px;
+      font-size: 11px; color: var(--dim); letter-spacing: 0.01em;
+    }
+
+    /* ---- Main App Shell ---- */
+    #appView {
+      flex: 1; display: flex; flex-direction: column; min-height: 0;
+      max-width: 720px; width: 100%; margin: 0 auto;
+    }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 10px 14px; gap: 10px;
+      background: rgba(6, 9, 17, 0.85);
+      backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+      border-bottom: 1px solid var(--border);
+    }
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-icon { width: 28px; height: 28px; border-radius: 8px; }
+    .brand-text { display: flex; flex-direction: column; min-width: 0; }
+    .brand-title {
+      font-weight: 700; font-size: 15px; letter-spacing: -0.01em;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .brand-sub {
+      display: flex; align-items: center; gap: 5px; font-size: 11px; color: var(--muted);
+    }
+    .live-dot {
+      width: 7px; height: 7px; border-radius: 50%; background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: livePulse 2s infinite;
+    }
+    .live-dot.paused { background: var(--warn); box-shadow: none; animation: none; }
+    @keyframes livePulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.85); }
+    }
+
+    .hdr-actions { display: flex; align-items: center; gap: 8px; }
+    .pill-btn {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); border-radius: 10px;
+      padding: 7px 11px; font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .pill-btn:active { background: var(--surface-hover); transform: scale(0.96); }
+
+    /* ---- Video Stage ---- */
+    .stage-outer { padding: 10px 12px 0; }
+    .stage-wrap {
+      position: relative; width: 100%; background: #000;
+      aspect-ratio: 16 / 9; max-height: 54vh;
+      border-radius: var(--radius-lg); overflow: hidden;
+      border: 1px solid var(--border-strong);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55);
+      display: flex; align-items: center; justify-content: center;
+      touch-action: none;
+      user-select: none; -webkit-user-select: none;
+    }
+    .stage-wrap.is-fullscreen {
+      position: fixed; inset: 0; z-index: 100;
+      width: 100vw; height: 100dvh; max-height: none; aspect-ratio: auto;
+      border-radius: 0; border: 0; box-shadow: none;
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+    }
+    #playerHost {
+      width: 100%; height: 100%;
+      transform-origin: center center;
+      will-change: transform;
+    }
+    .stage-wrap.is-zoomed #modeChip { opacity: 0.7; }
+    video-stream { width: 100%; height: 100%; display: block; }
+    video-stream video { width: 100%; height: 100%; object-fit: contain; background: #000; }
+    video-stream .info { display: none; }
+
+    /* Floating Zoom & Fullscreen bar inside video stage (hidden until click/tap) */
+    .stage-hud-bottom {
+      position: absolute; right: 10px; bottom: 10px; z-index: 7;
+      display: flex; align-items: center; gap: 5px;
+      padding: 4px; border-radius: 999px;
+      background: rgba(6, 9, 17, 0.74);
+      backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      opacity: 0; pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+    .stage-wrap.hud-visible .stage-hud-bottom {
+      opacity: 1; pointer-events: auto;
+    }
+    .stage-wrap.is-fullscreen .stage-hud-bottom {
+      bottom: calc(env(safe-area-inset-bottom) + 14px);
+      right: calc(env(safe-area-inset-right) + 14px);
+    }
+    .stage-wrap.is-fullscreen .stage-hud-top {
+      top: calc(env(safe-area-inset-top) + 12px);
+      left: calc(env(safe-area-inset-left) + 12px);
+      right: calc(env(safe-area-inset-right) + 12px);
+    }
+    .z-btn {
+      min-width: 30px; height: 30px; padding: 0 7px; border: 0; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08); color: #f8fafc;
+      font-size: 13px; font-weight: 700; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: background 0.12s, transform 0.1s;
+    }
+    .z-btn:active { background: rgba(52, 211, 153, 0.3); transform: scale(0.92); }
+    .z-btn.z-readout {
+      min-width: 44px; font-size: 11px; color: var(--accent);
+      background: transparent;
+    }
+
+    /* Top-left floating HUD inside video (auto-hidden until user clicks/taps video) */
+    .stage-hud-top {
+      position: absolute; top: 10px; left: 10px; right: 10px; z-index: 6;
+      display: flex; align-items: center; justify-content: space-between;
+      pointer-events: none;
+      opacity: 0; transition: opacity 0.2s ease;
+    }
+    .stage-hud-top .stage-chip { pointer-events: none; }
+    .stage-wrap.hud-visible .stage-hud-top { opacity: 1; }
+    .stage-wrap.hud-visible .stage-hud-top .stage-chip { pointer-events: auto; }
+    .stage-chip {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 5px 10px; border-radius: 999px;
+      background: rgba(6, 9, 17, 0.68);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-size: 11px; font-weight: 700; color: #fff;
+      pointer-events: auto;
+    }
+    .back-chip {
+      cursor: pointer; color: var(--accent);
+      border-color: rgba(52, 211, 153, 0.35);
+    }
+    .back-chip:active { background: rgba(52, 211, 153, 0.2); }
+
+    /* Corner zoom chips removed: camera switching is only via the camera buttons below */
+
+    /* Paused / Stopped overlay */
+    #pauseOverlay {
+      position: absolute; inset: 0; z-index: 8;
+      background: rgba(6, 9, 17, 0.86);
+      backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 12px; padding: 20px; text-align: center;
+    }
+    #pauseOverlay .msg { font-size: 13px; color: var(--muted); max-width: 260px; line-height: 1.4; }
+    #pauseOverlay button {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 11px 22px; border: 0; border-radius: 999px;
+      background: linear-gradient(135deg, #34d399, #10b981);
+      color: #032215; font-weight: 700; font-size: 14px; cursor: pointer;
+      box-shadow: 0 8px 20px rgba(16, 185, 129, 0.3);
+    }
+
+    /* Toast */
+    #toast {
+      position: fixed; top: calc(env(safe-area-inset-top) + 60px); left: 50%; transform: translateX(-50%);
+      z-index: 60; background: rgba(13, 19, 34, 0.96); color: #fff;
+      border: 1px solid var(--accent); border-radius: 999px;
+      padding: 8px 16px; font-size: 12.5px; font-weight: 600;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
+      pointer-events: none; white-space: nowrap;
+    }
+    #toast.danger { border-color: var(--danger); background: rgba(127, 29, 29, 0.96); color: #fecaca; }
+
+    /* ---- Camera Switcher ---- */
+    .cam-tabs {
+      display: flex; gap: 8px; overflow-x: auto; padding: 12px 12px 4px;
+      scrollbar-width: none;
+    }
+    .cam-tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      flex: 0 0 auto; display: inline-flex; align-items: center; gap: 6px;
+      padding: 8px 14px; border-radius: 999px;
+      background: var(--card); color: var(--muted);
+      border: 1px solid var(--border); font-size: 12.5px; font-weight: 600; cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab.active {
+      background: var(--accent-soft); color: var(--accent);
+      border-color: rgba(52, 211, 153, 0.55);
+      box-shadow: 0 0 16px rgba(52, 211, 153, 0.12);
+    }
+    .tab-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; opacity: 0.7; }
+
+    /* ---- Body Cards ---- */
+    .body {
+      flex: 1; overflow-y: auto; padding: 10px 12px 22px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 14px;
+    }
+    .card-hdr {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .card-title {
+      font-size: 11px; font-weight: 700; text-transform: uppercase;
+      letter-spacing: 0.08em; color: var(--dim);
+    }
+
+    /* Quick Actions */
+    .action-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .action-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      gap: 6px; padding: 12px 8px; border-radius: var(--radius-md);
+      background: var(--surface); color: var(--text);
+      border: 1px solid var(--border); font-size: 12px; font-weight: 600; cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+    }
+    .action-btn:active { background: var(--surface-hover); transform: scale(0.97); }
+    .action-btn svg { color: var(--accent); }
+
+    /* PTZ Circular Pad */
+    .ptz-wrap { display: flex; justify-content: center; padding: 4px 0 2px; }
+    .ptz-ring {
+      position: relative; width: 176px; height: 176px; border-radius: 50%;
+      background: radial-gradient(circle, rgba(30, 41, 59, 0.55) 0%, rgba(15, 23, 42, 0.9) 100%);
+      border: 1px solid var(--border-strong);
+      display: grid; grid-template-columns: repeat(3, 1fr); grid-template-rows: repeat(3, 1fr);
+      place-items: center; padding: 8px;
+      box-shadow: inset 0 2px 12px rgba(0, 0, 0, 0.45);
+    }
+    .ptz-btn {
+      width: 48px; height: 48px; border-radius: 50%; border: 0;
+      background: transparent; color: var(--text);
+      display: flex; align-items: center; justify-content: center; cursor: pointer;
+      transition: background 0.12s, color 0.12s, transform 0.1s;
+    }
+    .ptz-btn:active { background: var(--accent-soft); color: var(--accent); transform: scale(0.92); }
+    .ptz-center {
+      width: 50px; height: 50px; border-radius: 50%;
+      background: var(--card-solid); border: 1px solid var(--border-strong);
+      color: var(--muted);
+    }
+    .ptz-center:active { color: var(--accent); border-color: var(--accent); }
+
+    /* Dedicated Siren Safety Card */
+    .siren-card {
+      display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+      background: linear-gradient(135deg, rgba(127, 29, 29, 0.24), rgba(17, 24, 39, 0.85));
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      border-radius: var(--radius-lg); padding: 14px; color: var(--text);
+      cursor: pointer; transition: all 0.15s;
+    }
+    .siren-card:active { transform: scale(0.985); }
+    .siren-card.counting {
+      border-color: var(--warn);
+      background: linear-gradient(135deg, rgba(180, 83, 9, 0.28), rgba(17, 24, 39, 0.9));
+    }
+    .siren-card.active {
+      border-color: #fca5a5;
+      background: linear-gradient(135deg, rgba(185, 28, 28, 0.88), rgba(127, 29, 29, 0.92));
+      animation: sirenPulse 0.85s infinite alternate;
+    }
+    @keyframes sirenPulse { from { box-shadow: 0 0 0 rgba(239,68,68,0); } to { box-shadow: 0 0 24px rgba(239,68,68,0.45); } }
+    .siren-badge {
+      width: 46px; height: 46px; border-radius: 14px; flex-shrink: 0;
+      background: var(--danger-soft); border: 1px solid rgba(239, 68, 68, 0.45);
+      display: flex; align-items: center; justify-content: center; color: #f87171;
+    }
+    .siren-card.counting .siren-badge { background: var(--warn-soft); border-color: var(--warn); color: var(--warn); }
+    .siren-card.active .siren-badge { background: rgba(255,255,255,0.18); border-color: #fff; color: #fff; }
+    .siren-info { flex: 1; min-width: 0; }
+    .siren-title { font-size: 14px; font-weight: 700; margin-bottom: 2px; }
+    .siren-sub { font-size: 12px; color: var(--muted); }
+    .siren-card.active .siren-sub { color: #fecaca; font-weight: 600; }
+    .siren-bars { display: flex; gap: 4px; margin-top: 8px; }
+    .siren-bar {
+      flex: 1; height: 4px; border-radius: 999px;
+      background: rgba(255, 255, 255, 0.12); transition: background 0.15s;
+    }
+    .siren-bar.filled { background: var(--warn); }
+    .siren-card.active .siren-bar { background: #fff; }
+
+    /* Telemetry 2-col Grid */
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+    .stat-card {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: var(--radius-lg); padding: 13px;
+      display: flex; flex-direction: column; gap: 4px;
+    }
+    .stat-label { font-size: 11px; color: var(--dim); font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; }
+    .stat-val { font-size: 18px; font-weight: 700; color: var(--text); letter-spacing: -0.02em; }
+    .stat-sub { font-size: 11.5px; color: var(--muted); line-height: 1.3; }
+    .aqi-good { color: #34d399; }
+    .aqi-mod { color: #fbbf24; }
+    .aqi-poor { color: #fb923c; }
+    .aqi-bad { color: #f87171; }
+    .aqi-haz { color: #c084fc; }
+
+    /* Landscape Full-bleed Video */
+    @media (orientation: landscape) and (max-height: 520px) {
+      header, .cam-tabs, .body { display: none; }
+      .stage-outer { padding: 0; height: 100vh; }
+      .stage-wrap { max-height: 100vh; height: 100vh; aspect-ratio: auto; border-radius: 0; border: 0; }
+    }
+  </style>
+</head>
+<body>
+  <!-- LOGIN VIEW (0 streams started until authenticated) -->
+  <section id="loginView">
+    <form class="login-card" id="loginForm">
+      <img class="login-logo" src="/mobile/icon.svg" alt="Home Cameras">
+      <h1>Home Cameras</h1>
+      <p>Private on-demand live feeds. Video stays off until you unlock with your API key.</p>
+      <div class="input-wrap">
+        <input id="apiKeyInput" type="password" autocomplete="current-password" placeholder="Enter API Key" required>
+        <button type="button" class="toggle-vis" id="toggleVis" aria-label="Toggle visibility">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>
+          </svg>
+        </button>
+      </div>
+      <button type="submit" class="btn-primary" id="loginBtn">Unlock Live Feed</button>
+      <div class="login-err" id="loginErr"></div>
+      <div class="sec-foot">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span>TLS 1.3 · 10s Heartbeat Cutoff · 3-Strike Lockout</span>
+      </div>
+    </form>
+  </section>
+
+  <!-- APP VIEW -->
+  <section id="appView" class="hidden">
+    <header>
+      <div class="brand">
+        <img class="brand-icon" src="/mobile/icon.svg" alt="">
+        <div class="brand-text">
+          <span class="brand-title" id="streamTitle">All Cameras</span>
+          <span class="brand-sub">
+            <span class="live-dot" id="liveDot"></span>
+            <span id="liveStatusText">Live · Protected</span>
+          </span>
+        </div>
+      </div>
+      <div class="hdr-actions">
+        <button class="pill-btn" id="logoutBtn" title="Lock & Stop">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          <span>Lock</span>
+        </button>
+      </div>
+    </header>
+
+    <div class="stage-outer">
+      <div class="stage-wrap" id="stageWrap">
+        <div id="playerHost" style="width:100%;height:100%;"></div>
+
+        <div class="stage-hud-top">
+          <button class="stage-chip back-chip hidden" id="backGridBtn">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M15 18l-6-6 6-6"/></svg>
+            <span>All 4</span>
+          </button>
+          <span class="stage-chip" id="modeChip">LIVE</span>
+        </div>
+
+        <div class="stage-hud-bottom" id="zoomHud">
+          <button type="button" class="z-btn" id="zoomOutBtn" aria-label="Zoom out">−</button>
+          <button type="button" class="z-btn z-readout" id="zoomResetBtn" title="Reset zoom">1.0×</button>
+          <button type="button" class="z-btn" id="zoomInBtn" aria-label="Zoom in">+</button>
+          <button type="button" class="z-btn" id="stageFsBtn" aria-label="Toggle fullscreen">
+            <svg id="stageFsIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          </button>
+        </div>
+
+        <div id="pauseOverlay" class="hidden">
+          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="1.8"><circle cx="12" cy="12" r="10"/><line x1="10" y1="15" x2="10" y2="9"/><line x1="14" y1="15" x2="14" y2="9"/></svg>
+          <div class="msg" id="pauseMsg">Stream paused (0 B/s used)</div>
+          <button id="resumeBtn">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+            <span>Resume Live</span>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="cam-tabs" id="camTabs"></div>
+
+    <div class="body">
+      <!-- Quick Actions -->
+      <div class="action-row">
+        <button class="action-btn" id="pauseBtn">
+          <svg id="pauseIcon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/></svg>
+          <span id="pauseText">Pause</span>
+        </button>
+        <button class="action-btn" id="snapBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>
+          <span>Snapshot</span>
+        </button>
+        <button class="action-btn" id="fsBtn">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>
+          <span>Fullscreen</span>
+        </button>
+      </div>
+
+      <!-- Circular PTZ Pad (Single Camera Only) -->
+      <div class="card hidden" id="ptzCard">
+        <div class="card-hdr">
+          <span class="card-title">Pan / Tilt · <span id="ptzCamName"></span></span>
+        </div>
+        <div class="ptz-wrap">
+          <div class="ptz-ring">
+            <span></span>
+            <button class="ptz-btn" data-dir="up" aria-label="Pan up">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M18 15l-6-6-6 6"/></svg>
+            </button>
+            <span></span>
+            <button class="ptz-btn" data-dir="left" aria-label="Pan left">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M15 18l-6-6 6-6"/></svg>
+            </button>
+            <button class="ptz-btn ptz-center" id="ptzReconnect" title="Reconnect stream" aria-label="Reconnect">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+            </button>
+            <button class="ptz-btn" data-dir="right" aria-label="Pan right">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M9 18l6-6-6-6"/></svg>
+            </button>
+            <span></span>
+            <button class="ptz-btn" data-dir="down" aria-label="Pan down">
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"><path d="M6 9l6 6 6-6"/></svg>
+            </button>
+            <span></span>
+          </div>
+        </div>
+      </div>
+
+      <!-- All-Camera Siren Safety Card -->
+      <button class="siren-card" id="sirenBtn" type="button">
+        <div class="siren-badge">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 18v-6a5 5 0 0 1 10 0v6"/>
+            <path d="M5 21h14"/>
+            <path d="M12 2v2"/>
+            <path d="M4.93 4.93l1.41 1.41"/>
+            <path d="M19.07 4.93l-1.41 1.41"/>
+            <path d="M2 12h2"/>
+            <path d="M20 12h2"/>
+          </svg>
+        </div>
+        <div class="siren-info">
+          <div class="siren-title" id="sirenTitle">All-Camera Siren</div>
+          <div class="siren-sub" id="sirenSub">Tap 6× within 5s to sound 30s alarm</div>
+          <div class="siren-bars" id="sirenBars">
+            <span class="siren-bar"></span><span class="siren-bar"></span><span class="siren-bar"></span>
+            <span class="siren-bar"></span><span class="siren-bar"></span><span class="siren-bar"></span>
+          </div>
+        </div>
+      </button>
+
+      <!-- 2-Column Home Telemetry -->
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-label" id="aqiPlace">Air Quality</span>
+          <span class="stat-val" id="aqiVal">--</span>
+          <span class="stat-sub" id="aqiSub">Loading...</span>
+        </div>
+        <div class="stat-card">
+          <span class="stat-label">Cloud Backup</span>
+          <span class="stat-val" id="backupVal">--</span>
+          <span class="stat-sub" id="backupSub">Loading...</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div id="toast" class="hidden"></div>
+
+  <script>
+    const IDLE_AUTO_PAUSE_MS = 30 * 60 * 1000;
+    const HEARTBEAT_INTERVAL_MS = 3000; // server kills stream after 10s without heartbeat
+    const SIREN_REQUIRED_CLICKS = 6; // > 5 clicks
+    const SIREN_CLICK_WINDOW_MS = 5000;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
+      (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const mobileSid = (crypto.randomUUID
+      ? crypto.randomUUID().replace(/-/g, '')
+      : (Date.now().toString(36) + Math.random().toString(36).slice(2, 14)));
+
+    let videoJsLoaded = false;
+    let cameraNames = [];
+    let activeStream = 'grid';
+    let isPaused = false;
+    let idleTimer = null;
+    let heartbeatTimer = null;
+    let infoTimer = null;
+    let toastTimer = null;
+
+    let sirenClicks = 0;
+    let sirenResetTimer = null;
+    let sirenActiveUntil = 0;
+    let sirenTickTimer = null;
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, danger = false, ms = 2200) {
+      const el = $('toast');
+      el.textContent = msg;
+      el.classList.toggle('danger', danger);
+      el.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.add('hidden'), ms);
+    }
+
+    async function ensureVideoPlayerScript() {
+      if (videoJsLoaded) return;
+      await new Promise((resolve, reject) => {
+        const s = document.createElement('script');
+        s.type = 'module';
+        s.src = '/video-stream.js';
+        s.onload = () => { videoJsLoaded = true; resolve(); };
+        s.onerror = () => reject(new Error('Failed to load video player'));
+        document.head.appendChild(s);
+      });
+      await customElements.whenDefined('video-stream');
+    }
+
+    async function sendHeartbeat() {
+      if (isPaused || document.hidden) return false;
+      try {
+        const r = await fetch(`/api/mobile/heartbeat?sid=${encodeURIComponent(mobileSid)}`, {
+          method: 'POST',
+          keepalive: true,
+        });
+        if (r.status === 401 || r.status === 429) {
+          stopStream('Session locked — please unlock again', false);
+          return false;
+        }
+        return r.ok;
+      } catch {
+        return false;
+      }
+    }
+
+    function startHeartbeatLoop() {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = setInterval(() => { sendHeartbeat(); }, HEARTBEAT_INTERVAL_MS);
+    }
+
+    function stopHeartbeatLoop(notifyServer = true) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+      if (notifyServer) {
+        const stopUrl = `/api/mobile/stop?sid=${encodeURIComponent(mobileSid)}`;
+        if (navigator.sendBeacon) navigator.sendBeacon(stopUrl);
+        else fetch(stopUrl, { method: 'POST', keepalive: true }).catch(() => {});
+      }
+    }
+
+    function setPauseUi(paused) {
+      $('liveDot').classList.toggle('paused', paused);
+      $('liveStatusText').textContent = paused ? 'Paused · 0 B/s' : 'Live · 10s Guard';
+      $('pauseText').textContent = paused ? 'Resume' : 'Pause';
+      $('pauseIcon').innerHTML = paused
+        ? '<polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/>'
+        : '<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>';
+    }
+
+    function stopStream(reasonMsg, notifyServer = true) {
+      stopHeartbeatLoop(notifyServer);
+      $('playerHost').innerHTML = '';
+      setPauseUi(true);
+      if (reasonMsg) {
+        $('pauseMsg').textContent = reasonMsg;
+        $('pauseOverlay').classList.remove('hidden');
+      }
+      clearTimeout(idleTimer);
+    }
+
+    function resetIdleTimer() {
+      clearTimeout(idleTimer);
+      if (isPaused || document.hidden) return;
+      idleTimer = setTimeout(() => {
+        isPaused = true;
+        stopStream('Auto-paused after 30 min idle (0 B/s used)');
+      }, IDLE_AUTO_PAUSE_MS);
+    }
+
+    async function startStream(name) {
+      activeStream = name;
+      isPaused = false;
+      $('pauseOverlay').classList.add('hidden');
+      setPauseUi(false);
+      $('streamTitle').textContent = name === 'grid' ? 'All Cameras' : name;
+      $('modeChip').textContent = isIOS ? 'LIVE · HLS' : 'LIVE · MSE';
+
+      document.querySelectorAll('.tab').forEach((t) => {
+        t.classList.toggle('active', t.dataset.src === name);
+      });
+
+      const isGrid = name === 'grid' && cameraNames.length > 0;
+      $('backGridBtn').classList.toggle('hidden', isGrid || !cameraNames.length);
+
+      const showPtz = name !== 'grid';
+      $('ptzCard').classList.toggle('hidden', !showPtz);
+      if (showPtz) $('ptzCamName').textContent = name;
+
+      if (document.hidden) {
+        stopStream('Paused while app is in background');
+        return;
+      }
+
+      const beatOk = await sendHeartbeat();
+      if (!beatOk) {
+        stopStream('Heartbeat failed — tap Resume to retry', false);
+        return;
+      }
+      startHeartbeatLoop();
+
+      try {
+        await ensureVideoPlayerScript();
+      } catch (err) {
+        stopHeartbeatLoop(true);
+        showToast(err.message, true);
+        return;
+      }
+
+      resetZoom();
+      const host = $('playerHost');
+      host.innerHTML = '';
+      const vs = document.createElement('video-stream');
+      vs.background = false;
+      vs.media = name === 'grid' ? 'video' : 'video,audio';
+      vs.mode = isIOS ? 'hls,mse' : 'mse,hls';
+      const wsUrl = new URL('/api/ws?src=' + encodeURIComponent(name) + '&sid=' + encodeURIComponent(mobileSid), location.href);
+      wsUrl.protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
+      host.appendChild(vs);
+      // Force muted + playsinline + no native controls BEFORE connecting so iOS & Android autoplay immediately
+      if (vs.video) {
+        vs.video.muted = true;
+        vs.video.defaultMuted = true;
+        vs.video.setAttribute('muted', '');
+        vs.video.playsInline = true;
+        vs.video.setAttribute('playsinline', '');
+        vs.video.setAttribute('webkit-playsinline', '');
+        vs.video.autoplay = true;
+        vs.video.controls = false;
+        const kickPlay = () => {
+          if (vs.video && vs.video.paused) {
+            vs.video.muted = true;
+            vs.video.play().catch(() => {});
+          }
+        };
+        vs.video.addEventListener('loadedmetadata', kickPlay);
+        vs.video.addEventListener('canplay', kickPlay);
+      }
+      vs.src = wsUrl.toString();
+      resetIdleTimer();
+    }
+
+    function buildCameraUi(names) {
+      cameraNames = names.filter((n) => n !== 'grid');
+      const ordered = names.includes('grid') ? ['grid', ...cameraNames] : cameraNames;
+
+      const tabs = $('camTabs');
+      tabs.innerHTML = '';
+      for (const n of ordered) {
+        const b = document.createElement('button');
+        b.className = 'tab';
+        b.dataset.src = n;
+        const dot = document.createElement('span');
+        dot.className = 'tab-dot';
+        const lbl = document.createElement('span');
+        lbl.textContent = n === 'grid' ? 'All 4' : n;
+        b.appendChild(dot);
+        b.appendChild(lbl);
+        b.onclick = () => startStream(n);
+        tabs.appendChild(b);
+      }
+
+      startStream(ordered[0] || 'grid');
+    }
+
+    async function refreshStatus() {
+      if (document.hidden || $('appView').classList.contains('hidden')) return;
+      try {
+        const r = await fetch('/aqi');
+        if (r.ok) {
+          const a = await r.json();
+          if (a.ok) {
+            $('aqiPlace').textContent = `${a.place} AQI`;
+            const vEl = $('aqiVal');
+            vEl.textContent = a.aqi;
+            vEl.className = 'stat-val ' + (a.aqi <= 50 ? 'aqi-good' : a.aqi <= 100 ? 'aqi-mod' : a.aqi <= 150 ? 'aqi-poor' : a.aqi <= 300 ? 'aqi-bad' : 'aqi-haz');
+            $('aqiSub').textContent = a.category || '';
+          }
+        }
+      } catch {}
+      try {
+        const r = await fetch('/api/backup');
+        if (r.ok) {
+          const b = await r.json();
+          if (b.active) {
+            const qMb = b.queuedMB >= 1024 ? (b.queuedMB / 1024).toFixed(1) + ' GB' : Math.round(b.queuedMB || 0) + ' MB';
+            $('backupVal').textContent = `${b.totalFilesBackedUp || 0} clips`;
+            $('backupSub').textContent = `${b.queuedClips || 0} queued (${qMb})`;
+          } else {
+            $('backupVal').textContent = 'Off';
+            $('backupSub').textContent = 'Backup inactive';
+          }
+        }
+      } catch {}
+    }
+
+    async function tryEnterApp() {
+      const r = await fetch('/api/streams?v=2');
+      if (r.status === 401 || r.status === 429) return false;
+      if (!r.ok) throw new Error('Server error ' + r.status);
+      const data = await r.json();
+      $('loginView').classList.add('hidden');
+      $('appView').classList.remove('hidden');
+      buildCameraUi(Object.keys(data));
+      refreshStatus();
+      clearInterval(infoTimer);
+      infoTimer = setInterval(refreshStatus, 60000);
+      return true;
+    }
+
+    // ---- Login / Logout ----
+    $('toggleVis').onclick = () => {
+      const inp = $('apiKeyInput');
+      inp.type = inp.type === 'text' ? 'password' : 'text';
+    };
+
+    $('loginForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const key = $('apiKeyInput').value.trim();
+      if (!key) return;
+      $('loginBtn').disabled = true;
+      $('loginErr').textContent = '';
+      try {
+        const r = await fetch('/api/auth/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ key }),
+        });
+        const j = await r.json().catch(() => ({}));
+        if (r.status === 429) {
+          $('loginErr').textContent = j.error || 'Blocked for 60 min due to too many wrong keys.';
+          return;
+        }
+        if (!r.ok) {
+          $('loginErr').textContent = j.error || 'Invalid API key.';
+          return;
+        }
+        $('apiKeyInput').value = '';
+        await tryEnterApp();
+      } catch {
+        $('loginErr').textContent = 'Cannot reach camera server.';
+      } finally {
+        $('loginBtn').disabled = false;
+      }
+    };
+
+    $('logoutBtn').onclick = async () => {
+      stopStream();
+      clearInterval(infoTimer);
+      await fetch('/api/auth/logout', { method: 'POST' }).catch(() => {});
+      $('appView').classList.add('hidden');
+      $('loginView').classList.remove('hidden');
+      showToast('Locked — stream stopped');
+    };
+
+    // ---- Controls ----
+    $('backGridBtn').onclick = () => startStream('grid');
+    $('pauseBtn').onclick = () => {
+      if (isPaused) startStream(activeStream);
+      else { isPaused = true; stopStream('Stream paused (0 B/s used)'); }
+    };
+    $('resumeBtn').onclick = () => startStream(activeStream);
+
+    document.addEventListener('visibilitychange', () => {
+      if ($('appView').classList.contains('hidden')) return;
+      if (document.hidden) {
+        stopStream('Paused in background (0 B/s used)');
+      } else if (!isPaused) {
+        startStream(activeStream);
+        refreshStatus();
+      }
+    });
+    window.addEventListener('pagehide', () => stopHeartbeatLoop(true));
+    window.addEventListener('beforeunload', () => stopHeartbeatLoop(true));
+
+    $('snapBtn').onclick = () => {
+      const target = activeStream;
+      const a = document.createElement('a');
+      a.href = `/api/frame.jpeg?src=${encodeURIComponent(target)}&t=${Date.now()}`;
+      a.download = `${target}_${new Date().toISOString().replace(/[:.]/g, '-')}.jpg`;
+      a.click();
+      showToast(`Snapshot saved (${target})`);
+    };
+
+    // ---- Fullscreen (works on iPhone Safari, Android Chrome & Desktop with Zoom preserved!) ----
+    let isFullscreen = false;
+
+    function updateFsUi() {
+      $('stageWrap').classList.toggle('is-fullscreen', isFullscreen);
+      $('stageFsIcon').innerHTML = isFullscreen
+        ? '<polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/>'
+        : '<polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>';
+      applyZoomTransform();
+    }
+
+    function toggleFullscreen() {
+      const wrap = $('stageWrap');
+      if (isFullscreen) {
+        isFullscreen = false;
+        if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+        updateFsUi();
+      } else {
+        isFullscreen = true;
+        updateFsUi();
+        if (wrap.requestFullscreen) {
+          wrap.requestFullscreen().catch(() => {});
+        }
+      }
+    }
+
+    document.addEventListener('fullscreenchange', () => {
+      if (!document.fullscreenElement && isFullscreen) {
+        isFullscreen = false;
+        updateFsUi();
+      } else {
+        applyZoomTransform();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && isFullscreen) toggleFullscreen();
+    });
+
+    $('fsBtn').onclick = toggleFullscreen;
+    $('stageFsBtn').onclick = (e) => { e.stopPropagation(); toggleFullscreen(); };
+
+    // ---- Smooth Zoom (1x-5x) + Pinch-to-Zoom + Pan + Double-Tap + Wheel ----
+    const MIN_ZOOM = 1;
+    const MAX_ZOOM = 5;
+    let zoomScale = 1;
+    let panX = 0;
+    let panY = 0;
+
+    function clampPan() {
+      const wrap = $('stageWrap');
+      const maxX = Math.max(0, (wrap.clientWidth * (zoomScale - 1)) / 2);
+      const maxY = Math.max(0, (wrap.clientHeight * (zoomScale - 1)) / 2);
+      panX = Math.max(-maxX, Math.min(maxX, panX));
+      panY = Math.max(-maxY, Math.min(maxY, panY));
+    }
+
+    function applyZoomTransform() {
+      if (zoomScale <= 1.01) {
+        zoomScale = 1;
+        panX = 0;
+        panY = 0;
+      } else {
+        clampPan();
+      }
+      $('playerHost').style.transform = `translate3d(${panX.toFixed(1)}px, ${panY.toFixed(1)}px, 0) scale(${zoomScale.toFixed(3)})`;
+      $('zoomResetBtn').textContent = `${zoomScale.toFixed(1)}×`;
+      $('stageWrap').classList.toggle('is-zoomed', zoomScale > 1.01);
+    }
+
+    function setZoom(nextScale, focusClientX = null, focusClientY = null) {
+      const prevScale = zoomScale;
+      zoomScale = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, nextScale));
+      if (focusClientX !== null && focusClientY !== null && zoomScale > 1 && prevScale > 0) {
+        const rect = $('stageWrap').getBoundingClientRect();
+        const cx = focusClientX - (rect.left + rect.width / 2);
+        const cy = focusClientY - (rect.top + rect.height / 2);
+        const ratio = zoomScale / prevScale;
+        panX = cx - (cx - panX) * ratio;
+        panY = cy - (cy - panY) * ratio;
+      }
+      applyZoomTransform();
+    }
+
+    function resetZoom() {
+      zoomScale = 1;
+      panX = 0;
+      panY = 0;
+      applyZoomTransform();
+    }
+
+    // ---- Tap/Click to Reveal Overlay HUD (auto-hides after 3.5s) ----
+    const HUD_AUTO_HIDE_MS = 3500;
+    let hudHideTimer = null;
+
+    function showStageHud() {
+      $('stageWrap').classList.add('hud-visible');
+      clearTimeout(hudHideTimer);
+      hudHideTimer = setTimeout(() => {
+        $('stageWrap').classList.remove('hud-visible');
+      }, HUD_AUTO_HIDE_MS);
+    }
+
+    function hideStageHud() {
+      clearTimeout(hudHideTimer);
+      $('stageWrap').classList.remove('hud-visible');
+    }
+
+    function toggleStageHud() {
+      if ($('stageWrap').classList.contains('hud-visible')) hideStageHud();
+      else showStageHud();
+    }
+
+    $('zoomInBtn').onclick = (e) => { e.stopPropagation(); showStageHud(); setZoom(zoomScale + 0.5); };
+    $('zoomOutBtn').onclick = (e) => { e.stopPropagation(); showStageHud(); setZoom(zoomScale - 0.5); };
+    $('zoomResetBtn').onclick = (e) => { e.stopPropagation(); showStageHud(); resetZoom(); };
+
+    // Touch gestures: single tap toggles HUD, 2-finger pinch zoom, 1-finger pan when zoomed, double-tap zoom
+    const stageEl = $('stageWrap');
+    let pinchStartDist = 0;
+    let pinchStartScale = 1;
+    let dragActive = false;
+    let dragStartX = 0;
+    let dragStartY = 0;
+    let dragOriginPanX = 0;
+    let dragOriginPanY = 0;
+    let touchMoved = false;
+    let lastTapAt = 0;
+    let singleTapTimer = null;
+
+    function touchDist(t1, t2) {
+      return Math.hypot(t2.clientX - t1.clientX, t2.clientY - t1.clientY);
+    }
+
+    stageEl.addEventListener('touchstart', (e) => {
+      if (e.target.closest('button')) return;
+      touchMoved = false;
+      if (e.touches.length === 2) {
+        dragActive = false;
+        clearTimeout(singleTapTimer);
+        pinchStartDist = touchDist(e.touches[0], e.touches[1]);
+        pinchStartScale = zoomScale;
+        showStageHud();
+      } else if (e.touches.length === 1) {
+        dragStartX = e.touches[0].clientX;
+        dragStartY = e.touches[0].clientY;
+        const now = Date.now();
+        if (now - lastTapAt < 280) {
+          clearTimeout(singleTapTimer);
+          e.preventDefault();
+          if (zoomScale > 1.05) resetZoom();
+          else setZoom(2.5, e.touches[0].clientX, e.touches[0].clientY);
+          showStageHud();
+          lastTapAt = 0;
+          return;
+        }
+        lastTapAt = now;
+        if (zoomScale > 1.01) {
+          dragActive = true;
+          dragOriginPanX = panX;
+          dragOriginPanY = panY;
+        }
+      }
+    }, { passive: false });
+
+    stageEl.addEventListener('touchmove', (e) => {
+      if (e.target.closest('button')) return;
+      if (e.touches.length === 2 && pinchStartDist > 0) {
+        touchMoved = true;
+        e.preventDefault();
+        const dist = touchDist(e.touches[0], e.touches[1]);
+        const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
+        const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+        setZoom(pinchStartScale * (dist / pinchStartDist), midX, midY);
+      } else if (e.touches.length === 1) {
+        const dx = e.touches[0].clientX - dragStartX;
+        const dy = e.touches[0].clientY - dragStartY;
+        if (Math.hypot(dx, dy) > 8) touchMoved = true;
+        if (dragActive && zoomScale > 1.01) {
+          e.preventDefault();
+          panX = dragOriginPanX + dx;
+          panY = dragOriginPanY + dy;
+          applyZoomTransform();
+        }
+      }
+    }, { passive: false });
+
+    stageEl.addEventListener('touchend', (e) => {
+      if (e.touches.length < 2) pinchStartDist = 0;
+      if (e.touches.length === 0) {
+        const wasTap = !touchMoved && lastTapAt > 0;
+        dragActive = false;
+        if (wasTap && !e.target.closest('button')) {
+          clearTimeout(singleTapTimer);
+          singleTapTimer = setTimeout(() => { toggleStageHud(); }, 280);
+        }
+      }
+    });
+
+    // Desktop click to toggle HUD, mouse wheel zoom & drag pan
+    let mouseMoved = false;
+    stageEl.addEventListener('wheel', (e) => {
+      if (e.target.closest('button')) return;
+      e.preventDefault();
+      showStageHud();
+      const delta = e.deltaY < 0 ? 0.35 : -0.35;
+      setZoom(zoomScale + delta, e.clientX, e.clientY);
+    }, { passive: false });
+
+    stageEl.addEventListener('mousedown', (e) => {
+      if (e.target.closest('button')) return;
+      mouseMoved = false;
+      dragStartX = e.clientX;
+      dragStartY = e.clientY;
+      if (zoomScale > 1.01) {
+        dragActive = true;
+        dragOriginPanX = panX;
+        dragOriginPanY = panY;
+      }
+    });
+    window.addEventListener('mousemove', (e) => {
+      if (!dragActive) return;
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      if (Math.hypot(dx, dy) > 6) mouseMoved = true;
+      panX = dragOriginPanX + dx;
+      panY = dragOriginPanY + dy;
+      applyZoomTransform();
+    });
+    window.addEventListener('mouseup', () => { dragActive = false; });
+    stageEl.addEventListener('click', (e) => {
+      if (e.target.closest('button') || mouseMoved) return;
+      // Ignore synthetic click right after touch
+      if (Date.now() - lastTapAt < 450) return;
+      toggleStageHud();
+    });
+    window.addEventListener('resize', () => applyZoomTransform());
+
+    let ptzBusy = false;
+    document.querySelectorAll('.ptz-btn[data-dir]').forEach((btn) => {
+      btn.onclick = async () => {
+        if (activeStream === 'grid' || ptzBusy) return;
+        const dir = btn.dataset.dir;
+        ptzBusy = true;
+        document.querySelectorAll('.ptz-btn[data-dir]').forEach((b) => { b.style.opacity = '0.45'; });
+        if (navigator.vibrate) navigator.vibrate(25);
+        showToast(`Moving ${activeStream} ${dir}...`, false, 3500);
+        try {
+          const r = await fetch(`/api/xiaomi/ptz?src=${encodeURIComponent(activeStream)}&dir=${dir}`, { method: 'POST' });
+          if (r.status === 429) {
+            showToast('Camera still moving — wait a second', false, 1500);
+          } else {
+            showToast(r.ok ? `Moved ${dir}` : `PTZ failed (${r.status})`, !r.ok, 1400);
+          }
+        } catch {
+          showToast('PTZ error', true, 1800);
+        } finally {
+          setTimeout(() => {
+            ptzBusy = false;
+            document.querySelectorAll('.ptz-btn[data-dir]').forEach((b) => { b.style.opacity = '1'; });
+          }, 800);
+        }
+      };
+    });
+    $('ptzReconnect').onclick = () => startStream(activeStream);
+
+    // ---- 6-Tap All-Camera Siren ----
+    function updateSirenUi() {
+      const card = $('sirenBtn');
+      const title = $('sirenTitle');
+      const sub = $('sirenSub');
+      const bars = $('sirenBars').children;
+      const rem = Math.ceil((sirenActiveUntil - Date.now()) / 1000);
+      card.classList.remove('counting', 'active');
+
+      for (let i = 0; i < bars.length; i++) {
+        bars[i].classList.toggle('filled', rem > 0 || i < sirenClicks);
+      }
+
+      if (rem > 0) {
+        card.classList.add('active');
+        title.textContent = `SIREN ACTIVE · ${rem}s`;
+        sub.textContent = 'Sounding across all 4 cameras';
+      } else if (sirenClicks > 0) {
+        card.classList.add('counting');
+        const left = SIREN_REQUIRED_CLICKS - sirenClicks;
+        title.textContent = `Tap ${left} more time${left === 1 ? '' : 's'} to trigger`;
+        sub.textContent = `${sirenClicks} of ${SIREN_REQUIRED_CLICKS} taps (resets in 5s)`;
+      } else {
+        title.textContent = 'All-Camera Siren';
+        sub.textContent = 'Tap 6× within 5s to sound 30s alarm';
+      }
+    }
+
+    $('sirenBtn').onclick = async () => {
+      if (navigator.vibrate) navigator.vibrate(30);
+      if (Date.now() < sirenActiveUntil - 1000) return;
+
+      sirenClicks++;
+      clearTimeout(sirenResetTimer);
+      if (sirenClicks < SIREN_REQUIRED_CLICKS) {
+        sirenResetTimer = setTimeout(() => { sirenClicks = 0; updateSirenUi(); }, SIREN_CLICK_WINDOW_MS);
+        updateSirenUi();
+        return;
+      }
+
+      sirenClicks = 0;
+      updateSirenUi();
+      showToast('Starting siren on ALL cameras...', true, 3500);
+      try {
+        const r = await fetch('/api/siren?target=all&duration=30', { method: 'POST' });
+        const j = await r.json().catch(() => ({}));
+        if (r.ok && j.ok) {
+          const sec = j.remainingSec || 30;
+          sirenActiveUntil = Date.now() + sec * 1000;
+          clearInterval(sirenTickTimer);
+          sirenTickTimer = setInterval(() => {
+            updateSirenUi();
+            if (Date.now() >= sirenActiveUntil) clearInterval(sirenTickTimer);
+          }, 500);
+          updateSirenUi();
+        } else {
+          showToast('Siren failed', true, 2500);
+        }
+      } catch {
+        showToast('Siren error', true, 2500);
+      }
+    };
+
+    tryEnterApp().catch(() => {});
+  </script>
+</body>
+</html>

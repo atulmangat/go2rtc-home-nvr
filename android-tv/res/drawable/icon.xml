@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="320dp"
+    android:height="180dp"
+    android:viewportWidth="320"
+    android:viewportHeight="180">
+    <!-- Deep slate TV banner backdrop -->
+    <path android:fillColor="#ff0f172a" android:pathData="M0,0h320v180h-320z" />
+    <path android:fillColor="#ff1e293b" android:pathData="M160,90m-96,0a96,96 0 1,1 192,0a96,96 0 1,1 -192,0" />
+
+    <!-- Camera emoji: shutter button on top-left -->
+    <path android:fillColor="#ffe2e8f0" android:pathData="M110,48h16a4,4 0 0,1 4,4v6h-24v-6a4,4 0 0,1 4,-4z" />
+    <!-- Camera emoji: top prism/viewfinder bump -->
+    <path android:fillColor="#ff475569" android:pathData="M138,40h44l10,18h-64z" />
+    <path android:fillColor="#ff94a3b8" android:pathData="M144,44h32l4,8h-40z" />
+
+    <!-- Camera emoji: main rounded body -->
+    <path android:fillColor="#ff334155" android:pathData="M96,56h128a14,14 0 0,1 14,14v64a14,14 0 0,1 -14,14h-128a14,14 0 0,1 -14,-14v-64a14,14 0 0,1 14,-14z" />
+    <!-- Subtle silver top band (classic camera emoji look) -->
+    <path android:fillColor="#ffcbd5e1" android:pathData="M96,56h128a14,14 0 0,1 14,14v10h-156v-10a14,14 0 0,1 14,-14z" />
+    <!-- Bottom dark bevel -->
+    <path android:fillColor="#ff1e293b" android:pathData="M82,126h156v8a14,14 0 0,1 -14,14h-128a14,14 0 0,1 -14,-14z" />
+
+    <!-- Flash / live indicator dot on top-right of body -->
+    <path android:fillColor="#ffef4444" android:pathData="M216,70m-5,0a5,5 0 1,1 10,0a5,5 0 1,1 -10,0" />
+
+    <!-- Lens outer silver ring -->
+    <path android:fillColor="#ffe2e8f0" android:pathData="M160,102m-34,0a34,34 0 1,1 68,0a34,34 0 1,1 -68,0" />
+    <!-- Lens dark barrel -->
+    <path android:fillColor="#ff0f172a" android:pathData="M160,102m-27,0a27,27 0 1,1 54,0a27,27 0 1,1 -54,0" />
+    <!-- Lens inner glass (emerald/cyan tint) -->
+    <path android:fillColor="#ff0284c7" android:pathData="M160,102m-19,0a19,19 0 1,1 38,0a19,19 0 1,1 -38,0" />
+    <!-- Lens deep center -->
+    <path android:fillColor="#ff0c4a6e" android:pathData="M160,102m-10,0a10,10 0 1,1 20,0a10,10 0 1,1 -20,0" />
+    <!-- Lens specular glare dots -->
+    <path android:fillColor="#ccffffff" android:pathData="M151,93m-5,0a5,5 0 1,1 10,0a5,5 0 1,1 -10,0" />
+    <path android:fillColor="#88ffffff" android:pathData="M169,110m-2.5,0a2.5,2.5 0 1,1 5,0a2.5,2.5 0 1,1 -5,0" />
+</vector>
