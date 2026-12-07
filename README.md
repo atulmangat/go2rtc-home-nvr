@@ -1,8 +1,8 @@
 <p align="center">
-  <img src="./docs/assets/hero-banner.png" alt="Mi Cameras Home NVR Hero Banner" width="100%" />
+  <img src="./docs/assets/hero-banner.png" alt="go2rtc Home NVR: self-hosted NVR for RTSP, ONVIF and Xiaomi cameras with NVENC 2x2 grid, Android TV app and mobile PWA" width="100%" />
 </p>
 
-<h1 align="center">Mi Cameras Home NVR</h1>
+<h1 align="center">go2rtc Home NVR</h1>
 
 <p align="center">
   <strong>Zero-bloat, local-first 24/7 Home NVR for RTSP, ONVIF &amp; Xiaomi cameras — anything <a href="https://github.com/AlexxIT/go2rtc">go2rtc</a> can read.</strong><br/>
@@ -23,7 +23,7 @@
 
 Off-the-shelf camera apps lock your footage behind cloud subscriptions, stutter on 2×2 multi-views, and refuse to run cleanly on a living-room TV. Meanwhile, full enterprise NVR suites can be heavy to deploy and tune on a Windows home box.
 
-**Mi Cameras Home NVR** is a battle-tested, **zero-npm-dependency** Node.js + FFmpeg + `go2rtc` stack built to run 24/7 on a Windows PC with an NVIDIA GPU (or CPU fallback):
+**go2rtc Home NVR** is a self-hosted, local-first network video recorder (NVR) for RTSP, ONVIF and Xiaomi cameras. It is a battle-tested, **zero-npm-dependency** Node.js + FFmpeg + `go2rtc` stack built to run 24/7 on a Windows PC with an NVIDIA GPU (or CPU fallback):
 
 | Component | What It Does | Highlights |
 | :--- | :--- | :--- |
@@ -38,7 +38,7 @@ Off-the-shelf camera apps lock your footage behind cloud subscriptions, stutter 
 ## Architecture Overview
 
 <p align="center">
-  <img src="./docs/assets/architecture-overview.png" alt="Mi Cameras Home NVR Architecture Diagram" width="100%" />
+  <img src="./docs/assets/architecture-overview.png" alt="go2rtc Home NVR architecture diagram: cameras to go2rtc to NVENC grid, secure proxy, Android TV and mobile PWA" width="100%" />
 </p>
 
 > Read the full engineering deep dive in [docs/ARCHITECTURE.md](./docs/ARCHITECTURE.md).
@@ -99,8 +99,8 @@ Video, grid, backup and the TV/mobile apps work with any camera go2rtc can inges
 
 ### 1. Clone & Configure
 ```bash
-git clone https://github.com/atulmangat/mi-cameras-home-nvr.git
-cd mi-cameras-home-nvr
+git clone https://github.com/atulmangat/go2rtc-home-nvr.git
+cd go2rtc-home-nvr
 
 # Create your private go2rtc config (gitignored)
 cp config/go2rtc.yaml.example go2rtc/go2rtc.yaml
@@ -135,7 +135,7 @@ For full Android TV build instructions, Cloudflare Tunnel HTTPS setup, and optio
 ## Repository Layout
 
 ```text
-mi-cameras-home-nvr/
+go2rtc-home-nvr/
 ├── server/
 │   ├── lan-proxy.mjs            # Authenticated reverse proxy, security engine & telemetry
 │   ├── grid-stream.mjs          # 20 fps NVENC 2x2 YUV420p compositor & wedged-camera reaper
@@ -164,14 +164,32 @@ mi-cameras-home-nvr/
 ├── docs/
 │   ├── ARCHITECTURE.md          # Pipeline & protocol deep dive
 │   ├── SETUP.md                 # End-to-end installation & deployment guide
+│   ├── CAMERAS.md               # Camera compatibility matrix & how to add yours
 │   ├── SECURITY.md              # Threat model, auth, lockout & tunnel hardening
 │   └── assets/                  # Architecture diagrams & UI showcases
 ├── .env.example
 ├── .gitignore
+├── llms.txt                     # Concise project summary for AI agents and search
 ├── CONTRIBUTING.md
 ├── SECURITY.md
 └── LICENSE
 ```
+
+---
+
+## FAQ
+
+**Which cameras does it support?**
+Any camera [go2rtc](https://github.com/AlexxIT/go2rtc) can ingest: RTSP/ONVIF IP cameras (Hikvision, Reolink, Tapo, Wyze, and similar) and Xiaomi Mi Home cameras. Video, grid, backup and the apps are camera-agnostic; PTZ is Xiaomi-only today and the siren needs an audio backchannel. See [docs/CAMERAS.md](./docs/CAMERAS.md).
+
+**Does it send my video to the cloud?**
+No. Live video stays on your LAN. The optional backup writes compressed clips to a folder you choose (`DRIVE_DIR`, for example a Google Drive, OneDrive or rclone mount). The optional weather/AQI widget only contacts Open-Meteo when you set `AQI_*` variables.
+
+**How is it different from Frigate or other NVRs?**
+Frigate and similar suites are more full-featured (built-in detection, Home Assistant integration). This project is a smaller zero-npm-dependency stack focused on a stall-proof 20 fps NVENC 2×2 grid, a ~33 KB native Android TV monitor, a hardened mobile PWA and aggressive off-peak GPU-compressed backup.
+
+**How do I watch remotely?**
+Put HTTPS in front of `server/lan-proxy.mjs` (Cloudflare Tunnel, Tailscale, Caddy or Nginx) and open `/mobile`. Never expose go2rtc directly. See [docs/SECURITY.md](./docs/SECURITY.md).
 
 ---
 

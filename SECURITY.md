@@ -2,7 +2,7 @@
 
 ## Reporting a Vulnerability
 
-If you discover a security vulnerability in **Mi Cameras Home NVR**, please **do not** open a public GitHub issue.
+If you discover a security vulnerability in **go2rtc Home NVR**, please **do not** open a public GitHub issue.
 
 Instead, report it privately using GitHub's **Security Advisories** feature ("Report a vulnerability" under the **Security** tab of this repository) or contact the maintainers directly. Please include:
 

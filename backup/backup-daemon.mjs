@@ -933,7 +933,7 @@ async function syncReadyToDrive() {
 
 async function main() {
   console.log(
-    `[backup] Starting Mi Cameras backup daemon (segment=${SEGMENT_SECONDS}s, compress=${COMPRESS_ENABLED ? 'RTX-hevc_nvenc' : 'off'}, uploadWindow=${state.uploadSchedule}, maxRate=${MAX_UPLOAD_MB_PER_SEC}MB/s, localRetention=${MAX_LOCAL_AGE_HOURS}h, driveRetention=${RETENTION_DAYS}d, dest=${DRIVE_DIR})`
+    `[backup] Starting go2rtc Home NVR backup daemon (segment=${SEGMENT_SECONDS}s, compress=${COMPRESS_ENABLED ? 'RTX-hevc_nvenc' : 'off'}, uploadWindow=${state.uploadSchedule}, maxRate=${MAX_UPLOAD_MB_PER_SEC}MB/s, localRetention=${MAX_LOCAL_AGE_HOURS}h, driveRetention=${RETENTION_DAYS}d, dest=${DRIVE_DIR})`
   );
 
   let cameras = [];

@@ -1,4 +1,4 @@
-# Contributing to Mi Cameras Home NVR
+# Contributing to go2rtc Home NVR
 
 Thank you for your interest in contributing! This project aims to stay **fast, minimal, dependency-light, and security-first**.
 

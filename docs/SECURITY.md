@@ -1,6 +1,6 @@
 # Security Architecture & Hardening Guide
 
-Home security cameras are high-value targets. **Mi Cameras Home NVR** treats every inbound request — even on the local network — as untrusted until authenticated.
+Home security cameras are high-value targets. **go2rtc Home NVR** treats every inbound request — even on the local network — as untrusted until authenticated.
 
 ---
 
