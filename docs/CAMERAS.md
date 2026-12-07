@@ -1,0 +1,49 @@
+# Camera Compatibility
+
+Camera protocols are handled by [go2rtc](https://github.com/AlexxIT/go2rtc), not by this project. The NVR only ever talks to `rtsp://127.0.0.1:8554/<name>` and go2rtc's loopback API, so **any camera go2rtc can ingest can be used as a stream** (RTSP, ONVIF, HTTP-FLV/MJPEG, and vendor-specific sources).
+
+The project began on Xiaomi / Mi Home cameras, which is why those are the best-exercised today. Everything else is expected to work for video, but needs community testing — **contributions are very welcome.**
+
+## What works with which camera
+
+| Feature | Any go2rtc source (RTSP, ONVIF, …) | Notes |
+| :--- | :--- | :--- |
+| Live 2×2 grid, solo view, Android TV, Mobile PWA | Expected to work | Needs H.264 or H.265 video. Grid decodes each camera to 960×540 so resolution/codec mix is fine. |
+| Continuous recording + off-peak compressed backup | Expected to work | Records from go2rtc's RTSP restream. |
+| YOLO overlay | Expected to work | Runs on decoded frames. |
+| **PTZ** | **Xiaomi only today** | The proxy route is `POST /api/xiaomi/ptz`, which calls go2rtc's Xiaomi API. ONVIF PTZ support would be a great contribution. |
+| **Siren / two-way audio** | Cameras with a go2rtc-supported audio backchannel | The siren streams PCMA/8000 audio to the camera via go2rtc. Many RTSP/ONVIF cameras with a speaker support this; not all do. |
+
+## Tested cameras
+
+Open a PR adding a row (see below). "Tested" means you ran it for at least a day.
+
+| Camera | Source type | Video | PTZ | Siren | Tested by |
+| :--- | :--- | :---: | :---: | :---: | :--- |
+| Xiaomi `chuangmi.camera.069a01` | `xiaomi://` | yes | yes | yes | maintainer |
+
+## Adding a camera
+
+1. Add it to `go2rtc/go2rtc.yaml` (see `config/go2rtc.yaml.example`):
+
+   ```yaml
+   streams:
+     "Garage":
+       - "rtsp://user:pass@192.168.1.60:554/stream1"
+     "Porch":
+       - "onvif://user:pass@192.168.1.61:80"
+   ```
+
+2. The 2×2 grid uses the first four streams in `go2rtc.yaml` (the `grid` stream itself is excluded), in file order. Optionally set `CAMERAS` in `.env` to restrict which streams the backup daemon records.
+3. Start the stack and confirm the stream plays in the Mobile PWA.
+4. Open a PR adding your camera to the table above, with the stream URL format (credentials redacted).
+
+## Contributing deeper camera support
+
+Good first PRs:
+
+- **ONVIF PTZ:** add a vendor-neutral PTZ route (for example `POST /api/ptz`) next to the Xiaomi one and have the PWA and Android TV app use whichever the camera supports. Keep the existing allowlist, direction validation and per-camera serialization.
+- **Capability detection:** report per-camera `ptz` / `siren` support from `/api/streams` so the UI hides controls a camera cannot use.
+- **Compatibility reports:** URL formats, codec quirks, and known-good settings for other brands.
+
+See [CONTRIBUTING.md](../CONTRIBUTING.md) for the ground rules.

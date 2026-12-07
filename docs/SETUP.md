@@ -26,7 +26,7 @@ Copy-Item .\config\go2rtc.yaml.example .\go2rtc\go2rtc.yaml
 ```
 
 Edit `go2rtc/go2rtc.yaml`:
-- Replace the placeholder camera URLs with your Xiaomi (`xiaomi://...`) or RTSP (`rtsp://...`) streams.
+- Replace the placeholder camera URLs with your own streams: RTSP (`rtsp://...`), ONVIF (`onvif://...`), Xiaomi (`xiaomi://...`) or any other go2rtc source. See [CAMERAS.md](./CAMERAS.md).
 - **Keep `api.listen: "127.0.0.1:1984"` and `rtsp.listen: "127.0.0.1:8554"`** so `go2rtc` is never exposed directly to the network.
 - Keep the empty `grid:` stream entry so `server/grid-stream.mjs` can publish the 2×2 composite stream to it.
 

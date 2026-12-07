@@ -5,7 +5,7 @@
 <h1 align="center">Mi Cameras Home NVR</h1>
 
 <p align="center">
-  <strong>Zero-bloat, local-first 24/7 Home NVR for Xiaomi &amp; RTSP cameras.</strong><br/>
+  <strong>Zero-bloat, local-first 24/7 Home NVR for RTSP, ONVIF &amp; Xiaomi cameras — anything <a href="https://github.com/AlexxIT/go2rtc">go2rtc</a> can read.</strong><br/>
   20 fps GPU-composited 2×2 grid · 33 KB native Android TV app · Hardened iOS/Android Mobile PWA · 90%-smaller cloud backup
 </p>
 
@@ -27,7 +27,7 @@ Off-the-shelf camera apps lock your footage behind cloud subscriptions, stutter 
 
 | Component | What It Does | Highlights |
 | :--- | :--- | :--- |
-| **Loopback `go2rtc`** | Connects to Xiaomi (`xiaomi://`) & standard RTSP cameras | Bound strictly to `127.0.0.1` — never exposed directly |
+| **Loopback `go2rtc`** | Connects to RTSP, ONVIF, Xiaomi (`xiaomi://`) and other go2rtc-supported cameras | Bound strictly to `127.0.0.1` — never exposed directly |
 | **NVENC 2×2 Grid (`server/grid-stream.mjs`)** | Composites 4 cameras into a rock-solid 1080p @ 20 fps HEVC stream | Monotonic YUV420p frame ring, auto-recycles wedged cameras, optional YOLO11s overlay |
 | **Hardened Proxy & Mobile PWA (`server/lan-proxy.mjs`)** | Single authenticated gateway for LAN + Cloudflare Tunnel remote viewing | 3-strike 1-hour ban, timing-safe auth, `HttpOnly; SameSite=Strict`, CSWSH protection, 10s heartbeat reaper, 1×–5× pinch-zoom, serialized PTZ |
 | **Native Android TV App (`android-tv/`)** | 24/7 living-room monitor with zero-copy MediaCodec HEVC decoding | ~33 KB APK, D-pad 2×2 / solo toggle, 6-click all-camera siren beacon, live daily Web Viewer & invalid-login HUD |
@@ -74,10 +74,16 @@ Exposing home security cameras to the internet requires real defense in depth:
 - **Loopback-only `go2rtc`:** `127.0.0.1:1984` and `127.0.0.1:8554` are unreachable from LAN or WAN.
 - **Timing-safe API Key & Cookie Auth:** `crypto.timingSafeEqual` on every request; browser sessions use `HttpOnly; SameSite=Strict` (plus `Secure` over HTTPS).
 - **Persistent 3-Strike Lockout:** 3 invalid login attempts trigger an automatic **1-hour ban** (escalating to **24 hours** for repeat offenders), persisted across restarts in `server/auth-bans.json`, paired with `/24` subnet and global burst guards.
-- **CSWSH & CSRF Defense:** WebSocket upgrades strictly validate `Origin` / `Host` headers; state-changing API endpoints require authenticated sessions and strict headers (`CSP`, `HSTS`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`).
+- **CSWSH & CSRF Defense:** WebSocket upgrades are same-origin checked (`Origin` vs `Host`, falling back to `Sec-Fetch-Site`); state-changing API endpoints require authenticated sessions and strict headers (`CSP`, `HSTS`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`).
 - **Unique Host Telemetry:** Tracks daily unique web viewers via a privacy-preserving browser + IP signature, surfaced live on the Android TV HUD.
 
 > Full threat model and hardening checklist: [docs/SECURITY.md](./docs/SECURITY.md).
+
+---
+
+## Camera Support
+
+Video, grid, backup and the TV/mobile apps work with any camera go2rtc can ingest. PTZ is Xiaomi-only today, and the siren needs a camera with a go2rtc-supported audio backchannel. See [docs/CAMERAS.md](./docs/CAMERAS.md) for the compatibility matrix and how to add or test your camera. **PRs adding camera support (ONVIF PTZ, new brands, compatibility reports) are very welcome.**
 
 ---
 
@@ -103,7 +109,7 @@ cp config/go2rtc.yaml.example go2rtc/go2rtc.yaml
 cp .env.example .env
 ```
 
-Edit `go2rtc/go2rtc.yaml` with your Xiaomi (`xiaomi://...`) or RTSP (`rtsp://...`) camera URLs. Keep `api.listen` and `rtsp.listen` on `127.0.0.1`.
+Edit `go2rtc/go2rtc.yaml` with your camera URLs (`rtsp://...`, `onvif://...`, `xiaomi://...`, or any other [go2rtc source](https://github.com/AlexxIT/go2rtc#module-streams)). Keep `api.listen` and `rtsp.listen` on `127.0.0.1`.
 
 ### 2. Start the Stack (Windows)
 ```powershell
