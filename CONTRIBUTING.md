@@ -1,4 +1,4 @@
-# Contributing to Mi Cameras Home NVR
+# Contributing to go2rtc Home NVR
 
 Thank you for your interest in contributing! This project aims to stay **fast, minimal, dependency-light, and security-first**.
 
@@ -11,6 +11,10 @@ Thank you for your interest in contributing! This project aims to stay **fast, m
    - `HttpOnly; SameSite=Strict` cookies (plus `Secure` over HTTPS)
    - CSWSH `Origin` / `Host` validation on WebSocket upgrades
    - Brute-force lockout protections and strict CSP headers
+
+## Camera Support Contributions
+
+We want this to work with as many cameras as possible, not just Xiaomi. Compatibility reports, new-brand notes, ONVIF PTZ and other camera-support PRs are very welcome — see [docs/CAMERAS.md](docs/CAMERAS.md). Never include real credentials, camera DIDs or IPs in a PR.
 
 ## Development Workflow
 

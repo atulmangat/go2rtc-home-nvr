@@ -13,8 +13,9 @@ api:
 rtsp:
   listen: "127.0.0.1:8554"
 
+# WebRTC is not used by lan-proxy.mjs; keep it on loopback so nothing but the proxy is reachable.
 webrtc:
-  listen: ":8555"
+  listen: "127.0.0.1:8555"
 
 streams:
   # Example 1: Xiaomi / Mi Home camera via go2rtc's native xiaomi:// integration
@@ -28,6 +29,10 @@ streams:
 
   "Driveway":
     - "rtsp://username:password@192.168.1.52:554/stream1"
+
+  # Example 3 (alternative): ONVIF camera. Any go2rtc source works here.
+  # "Garage":
+  #   - "onvif://username:password@192.168.1.54:80"
 
   "Patio":
     - "rtsp://username:password@192.168.1.53:554/stream1"

@@ -1,11 +1,13 @@
 #!/usr/bin/env node
 /**
- * Segmented fMP4 recorder + RTX 3060 GPU compressor + scheduled 2:00 AM Google Drive uploader.
+ * Segmented fMP4 recorder + NVENC GPU compressor + scheduled off-peak cloud-folder uploader
+ * (Google Drive / OneDrive / rclone mount via DRIVE_DIR).
  *
  * Policy:
  * - Records 5-minute fMP4 segments from local go2rtc into recordings/staging/<cam>/.
- * - Immediately compresses each finished segment via RTX 3060 hevc_nvenc (1080p @ 10 fps, CQ 34,
- *   fallback libx265) into recordings/ready/<cam>/ and deletes the raw file right away (~75-85% smaller).
+ * - Immediately compresses each finished segment via hevc_nvenc (default 720p @ 5 fps, CQ 38 + 16k AAC,
+ *   tunable via COMPRESS_*; fallback libx265) into recordings/ready/<cam>/ and deletes the raw file
+ *   right away (~90% smaller).
  * - Holds compressed clips locally (up to 48 hours / 2 days max) and starts uploading to Google Drive
  *   at 2:00 AM local time (window 02:00-08:00) throttled to <= 5 MB/s.
  * - Deletes each local clip immediately after it is uploaded to Google Drive.
@@ -42,7 +44,7 @@ const UPLOAD_END_HOUR = Math.min(24, Math.max(1, Number(process.env.UPLOAD_END_H
 const MAX_UPLOAD_MB_PER_SEC = Math.max(0.5, Number(process.env.MAX_UPLOAD_MB_PER_SEC ?? 5));
 const MAX_UPLOAD_BYTES_PER_SEC = Math.round(MAX_UPLOAD_MB_PER_SEC * 1024 * 1024);
 
-// RTX 3060 GPU compression settings (Compact 720p @ 5 fps, CQ 38 -> ~2.5-3.0 GB/day across 4 cams)
+// GPU compression settings (compact 720p @ 5 fps, CQ 38; daily size depends on scene activity - see README)
 const COMPRESS_ENABLED = process.env.COMPRESS_ENABLED !== '0' && process.env.COMPRESS_ENABLED !== 'false';
 const COMPRESS_FPS = Math.max(5, Number(process.env.COMPRESS_FPS || 5));
 const COMPRESS_CQ = Math.min(45, Math.max(18, Number(process.env.COMPRESS_CQ || 38)));
@@ -931,7 +933,7 @@ async function syncReadyToDrive() {
 
 async function main() {
   console.log(
-    `[backup] Starting Mi Cameras backup daemon (segment=${SEGMENT_SECONDS}s, compress=${COMPRESS_ENABLED ? 'RTX-hevc_nvenc' : 'off'}, uploadWindow=${state.uploadSchedule}, maxRate=${MAX_UPLOAD_MB_PER_SEC}MB/s, localRetention=${MAX_LOCAL_AGE_HOURS}h, driveRetention=${RETENTION_DAYS}d, dest=${DRIVE_DIR})`
+    `[backup] Starting go2rtc Home NVR backup daemon (segment=${SEGMENT_SECONDS}s, compress=${COMPRESS_ENABLED ? 'RTX-hevc_nvenc' : 'off'}, uploadWindow=${state.uploadSchedule}, maxRate=${MAX_UPLOAD_MB_PER_SEC}MB/s, localRetention=${MAX_LOCAL_AGE_HOURS}h, driveRetention=${RETENTION_DAYS}d, dest=${DRIVE_DIR})`
   );
 
   let cameras = [];

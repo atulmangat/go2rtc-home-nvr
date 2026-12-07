@@ -57,5 +57,5 @@ Instead of embedding a heavy WebView or ExoPlayer dependency (which can easily b
 ## 4. GPU Cloud Backup Daemon (`backup/backup-daemon.mjs`)
 
 - **Local Recording:** Continuously records camera streams into rolling local MP4 segments (`recordings/`) and prunes files older than `RETENTION_DAYS` (default `3` days).
-- **Off-Peak GPU Compression:** During the configured upload window (default `00:00`–`06:00`), transcodes segments using NVIDIA NVENC HEVC (`720p @ 5 fps`, `CQ 38`, `16 kbps AAC`), achieving **~90–93% file size reduction** (~1.5 GB/day across 4 cameras) while preserving clear forensic readability.
+- **Off-Peak GPU Compression:** During the configured upload window (default `02:00`–`08:00`), transcodes segments using NVIDIA NVENC HEVC (`720p @ 5 fps`, `CQ 38`, `16 kbps AAC`), achieving **~90–93% file size reduction** (~1.5 GB/day across 4 cameras) while preserving clear forensic readability.
 - **Bandwidth-Throttled Sync:** Copies compressed archives into a local cloud-sync folder (`DRIVE_DIR`, e.g., Google Drive for Desktop, OneDrive, or `rclone`) with configurable `MAX_UPLOAD_MB_PER_SEC` throttling so daytime internet usage is never impacted.

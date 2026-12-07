@@ -1,6 +1,6 @@
 # Setup & Deployment Guide
 
-This guide walks through setting up **Mi Cameras Home NVR** from scratch on Windows 10/11 (with optional Android TV app and Cloudflare Tunnel remote access).
+This guide walks through setting up **go2rtc Home NVR** from scratch on Windows 10/11 (with optional Android TV app and Cloudflare Tunnel remote access).
 
 ---
 
@@ -12,7 +12,7 @@ Install the following tools and ensure they are on your system `PATH`:
 2. **FFmpeg** — Full build with `hevc_nvenc` (NVIDIA GPU) or `libx265`/`libx264` (CPU). On Windows: `winget install Gyan.FFmpeg` or `scoop install ffmpeg`.
 3. **go2rtc** — Download `go2rtc_win64.zip` from [AlexxIT/go2rtc Releases](https://github.com/AlexxIT/go2rtc/releases) and extract `go2rtc.exe` to:
    ```text
-   mi-cameras-home-nvr/go2rtc/go2rtc.exe
+   go2rtc-home-nvr/go2rtc/go2rtc.exe
    ```
 
 ---
@@ -26,7 +26,7 @@ Copy-Item .\config\go2rtc.yaml.example .\go2rtc\go2rtc.yaml
 ```
 
 Edit `go2rtc/go2rtc.yaml`:
-- Replace the placeholder camera URLs with your Xiaomi (`xiaomi://...`) or RTSP (`rtsp://...`) streams.
+- Replace the placeholder camera URLs with your own streams: RTSP (`rtsp://...`), ONVIF (`onvif://...`), Xiaomi (`xiaomi://...`) or any other go2rtc source. See [CAMERAS.md](./CAMERAS.md).
 - **Keep `api.listen: "127.0.0.1:1984"` and `rtsp.listen: "127.0.0.1:8554"`** so `go2rtc` is never exposed directly to the network.
 - Keep the empty `grid:` stream entry so `server/grid-stream.mjs` can publish the 2×2 composite stream to it.
 
@@ -95,7 +95,7 @@ This registers 4 scheduled tasks (`MiCameras-go2rtc`, `MiCameras-Proxy`, `MiCame
 4. Sideload to your Android TV over Wi-Fi ADB:
    ```bash
    adb connect <ANDROID_TV_IP>:5555
-   adb install -r build/mi-cameras-tv.apk
+   adb install -r MiCamerasTV.apk
    ```
 
 ---
