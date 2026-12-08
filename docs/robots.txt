@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://atulmangat.github.io/go2rtc-home-nvr/sitemap.xml

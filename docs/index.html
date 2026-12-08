@@ -1,0 +1,365 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>go2rtc Home NVR — Self-Hosted 24/7 NVR for RTSP, ONVIF &amp; Xiaomi Cameras</title>
+  <meta name="description" content="Zero-npm-dependency, local-first 24/7 home NVR for any go2rtc camera (RTSP, ONVIF, Xiaomi). Features a 20 fps NVENC 2x2 grid, 33 KB native Android TV app, hardened iOS/Android mobile PWA, and 90% smaller GPU cloud backups." />
+  <meta name="robots" content="index, follow" />
+  <link rel="canonical" href="https://atulmangat.github.io/go2rtc-home-nvr/" />
+
+  <!-- OpenGraph / Social -->
+  <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="go2rtc Home NVR" />
+  <meta property="og:title" content="go2rtc Home NVR — Self-Hosted 24/7 NVR for RTSP, ONVIF &amp; Xiaomi Cameras" />
+  <meta property="og:description" content="Zero-bloat, local-first home NVR: decoupled 20 fps NVENC 2x2 grid, 33 KB Android TV app, hardened mobile PWA, and 90% smaller GPU backups. Zero npm dependencies." />
+  <meta property="og:url" content="https://atulmangat.github.io/go2rtc-home-nvr/" />
+  <meta property="og:image" content="https://atulmangat.github.io/go2rtc-home-nvr/assets/social-preview.png" />
+  <meta property="og:image:width" content="1280" />
+  <meta property="og:image:height" content="640" />
+
+  <!-- Twitter Card -->
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="go2rtc Home NVR — Self-Hosted 24/7 Home NVR" />
+  <meta name="twitter:description" content="20 fps NVENC 2x2 grid, 33 KB native Android TV app, hardened iOS/Android PWA, and 90% smaller GPU cloud backup. MIT licensed, 0 npm deps." />
+  <meta name="twitter:image" content="https://atulmangat.github.io/go2rtc-home-nvr/assets/social-preview.png" />
+
+  <!-- Structured Data: SoftwareApplication + FAQPage -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "go2rtc Home NVR",
+        "applicationCategory": "SecurityApplication",
+        "operatingSystem": "Windows 10, Windows 11, Linux, macOS, Android TV",
+        "license": "https://opensource.org/licenses/MIT",
+        "url": "https://atulmangat.github.io/go2rtc-home-nvr/",
+        "codeRepository": "https://github.com/atulmangat/go2rtc-home-nvr",
+        "softwareVersion": "1.0.0",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        },
+        "description": "Self-hosted, local-first 24/7 network video recorder (NVR) for RTSP, ONVIF, and Xiaomi cameras using go2rtc, FFmpeg NVENC, a 33 KB Android TV app, and a hardened mobile PWA with zero npm dependencies.",
+        "screenshot": "https://atulmangat.github.io/go2rtc-home-nvr/assets/hero-banner.png"
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Which security cameras does go2rtc Home NVR support?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Any camera that go2rtc can ingest: RTSP and ONVIF IP cameras (Reolink, Hikvision, Tapo, Dahua, Wyze, and similar) plus Xiaomi Mi Home cameras. Video, 2x2 grid, backup, and the Android TV and mobile apps are camera-agnostic."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How is go2rtc Home NVR different from Frigate or Blue Iris?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "go2rtc Home NVR is a free, MIT-licensed, zero-npm-dependency stack focused on a stall-proof decoupled 20 fps NVENC 2x2 grid, a 33 KB native zero-copy Android TV app, a hardened mobile PWA with a 10-second heartbeat cutoff, and 90% smaller off-peak GPU-compressed cloud backups without Docker or paid licenses."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does go2rtc Home NVR send live video to the cloud?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. All live video stays on your local network. Optional remote viewing runs directly over your own HTTPS tunnel (such as Cloudflare Tunnel or Tailscale) through an authenticated reverse proxy, and optional backups write compressed clips to a local sync folder you control."
+            }
+          }
+        ]
+      }
+    ]
+  }
+  </script>
+
+  <style>
+    :root {
+      --bg: #060911;
+      --surface: #0d1424;
+      --surface-2: #121c30;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #34d399;
+      --accent-dim: rgba(52, 211, 153, 0.14);
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      background: radial-gradient(circle at 20% 0%, rgba(52, 211, 153, 0.12), transparent 40%),
+                  radial-gradient(circle at 80% 10%, rgba(56, 189, 248, 0.10), transparent 40%),
+                  var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 24px; }
+
+    /* Nav */
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: rgba(6, 9, 17, 0.85); backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 64px; gap: 16px;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; font-weight: 800; font-size: 1.05rem; color: var(--text); }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .nav-links { display: flex; gap: 22px; align-items: center; font-size: 0.92rem; color: var(--muted); }
+    .nav-links a { color: var(--muted); font-weight: 500; }
+    .nav-links a:hover { color: var(--text); text-decoration: none; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 10px 18px; border-radius: 10px; font-weight: 700; font-size: 0.95rem;
+      background: var(--accent); color: #052e16; border: 1px solid transparent;
+      transition: transform 0.15s ease, opacity 0.15s ease;
+    }
+    .btn:hover { text-decoration: none; opacity: 0.92; transform: translateY(-1px); }
+    .btn.ghost { background: var(--surface-2); color: var(--text); border-color: var(--border); }
+
+    /* Hero */
+    .hero { padding: 64px 0 40px; text-align: center; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px; font-size: 0.82rem; font-weight: 700;
+      letter-spacing: 0.04em; text-transform: uppercase;
+      background: var(--accent-dim); border: 1px solid rgba(52, 211, 153, 0.35); color: #6ee7b7;
+      margin-bottom: 20px;
+    }
+    h1 {
+      font-size: clamp(2.2rem, 5vw, 3.6rem); font-weight: 800; line-height: 1.08; letter-spacing: -0.03em;
+      max-width: 860px; margin: 0 auto 18px;
+    }
+    .lead { font-size: 1.15rem; color: var(--muted); max-width: 740px; margin: 0 auto 28px; }
+    .cta-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; margin-bottom: 40px; }
+    .media {
+      width: 100%; height: auto; border-radius: 18px;
+      border: 1px solid var(--border); box-shadow: 0 28px 70px rgba(0, 0, 0, 0.6);
+      display: block;
+    }
+
+    /* Sections */
+    section { padding: 56px 0; border-top: 1px solid var(--border); }
+    h2 { font-size: clamp(1.6rem, 3vw, 2.2rem); font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px; }
+    .sec-sub { color: var(--muted); margin-bottom: 28px; max-width: 720px; }
+
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 24px; align-items: start; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 22px;
+    }
+    .card h3 { font-size: 1.1rem; margin-bottom: 8px; color: var(--text); }
+    .card p { font-size: 0.94rem; color: var(--muted); }
+    .tag { display: inline-block; font-size: 0.75rem; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+
+    /* Table */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.93rem; text-align: left; }
+    th, td { padding: 13px 16px; border-bottom: 1px solid var(--border); }
+    th { background: var(--surface-2); font-weight: 700; color: var(--text); }
+    td { color: var(--muted); }
+    td:first-child, td:nth-child(2) { color: var(--text); font-weight: 600; }
+    tr:last-child td { border-bottom: none; }
+
+    /* Code */
+    pre {
+      background: #0b1120; border: 1px solid var(--border); border-radius: 14px;
+      padding: 18px 20px; overflow-x: auto; font-size: 0.9rem; color: #e2e8f0;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    }
+
+    /* FAQ */
+    details {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 12px; padding: 16px 20px; margin-bottom: 12px;
+    }
+    summary { font-weight: 700; cursor: pointer; color: var(--text); }
+    details p { margin-top: 10px; color: var(--muted); font-size: 0.95rem; }
+
+    footer {
+      border-top: 1px solid var(--border); padding: 36px 0 48px;
+      color: var(--muted); font-size: 0.9rem; text-align: center;
+    }
+    .foot-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 20px; margin-bottom: 12px; }
+    @media (max-width: 680px) { .nav-links { display: none; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="#top"><span class="dot"></span> go2rtc Home NVR</a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#features">Features</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#compare">Compare</a>
+        <a href="#quickstart">Quick Start</a>
+        <a href="#faq">FAQ</a>
+      </nav>
+      <a class="btn" href="https://github.com/atulmangat/go2rtc-home-nvr">View on GitHub</a>
+    </div>
+  </header>
+
+  <main id="top">
+    <div class="wrap hero">
+      <div class="pill"><span class="dot"></span> MIT Licensed · Zero npm Dependencies · Local-First</div>
+      <h1>Self-Hosted 24/7 Home NVR for Any go2rtc Camera</h1>
+      <p class="lead">
+        Turn RTSP, ONVIF, and Xiaomi cameras into a rock-solid local NVR on Windows with an NVIDIA GPU:
+        decoupled <strong>20 fps NVENC 2×2 grid</strong>, a <strong>33 KB native Android TV app</strong>,
+        a <strong>hardened mobile PWA</strong>, and <strong>90%-smaller GPU cloud backups</strong>.
+      </p>
+      <div class="cta-row">
+        <a class="btn" href="https://github.com/atulmangat/go2rtc-home-nvr">GitHub Repository</a>
+        <a class="btn ghost" href="https://github.com/atulmangat/go2rtc-home-nvr/releases/tag/v1.0.0">Download v1.0.0</a>
+        <a class="btn ghost" href="https://github.com/atulmangat/go2rtc-home-nvr/blob/main/docs/SETUP.md">Setup Guide</a>
+      </div>
+      <img class="media" src="./assets/hero-banner.png" width="1600" height="900" fetchpriority="high"
+           alt="go2rtc Home NVR overview showing 2x2 Android TV grid and hardened mobile PWA" />
+    </div>
+
+    <section id="features">
+      <div class="wrap">
+        <h2>Built for 24/7 Reliability &amp; Zero Bloat</h2>
+        <p class="sec-sub">Every service uses built-in Node.js modules, FFmpeg, and loopback-only go2rtc — no Docker overhead, no paid subscriptions, and no vendor cloud relay.</p>
+        <div class="grid-3">
+          <article class="card">
+            <span class="tag">GPU Compositor</span>
+            <h3>Stall-Proof 20 fps NVENC 2×2 Grid</h3>
+            <p>Four independent FFmpeg decoders feed per-camera YUV420p frame rings into a monotonic 50 ms compositor and Closed-GOP <code>hevc_nvenc</code> encoder. One flaky Wi-Fi camera never freezes the other three.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Living-Room Monitor</span>
+            <h3>33 KB Native Android TV App</h3>
+            <p>Zero-copy <code>MediaCodec</code> + <code>SurfaceView</code> HEVC decoding compiled directly with <code>javac</code>/<code>d8</code>/<code>aapt2</code>. Includes D-pad switching, 6-click all-camera siren, and a live security HUD.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Remote Access</span>
+            <h3>Hardened iOS &amp; Android Mobile PWA</h3>
+            <p>Timing-safe API key auth, <code>HttpOnly; SameSite=Strict</code> cookies, CSWSH checks, persistent 3-strike 1-hour lockouts, 1×–5× pinch-to-zoom, and a 10-second heartbeat reaper (0 B/s idle uplink).</p>
+          </article>
+          <article class="card">
+            <span class="tag">Off-Peak Archival</span>
+            <h3>90%-Smaller GPU Cloud Backup</h3>
+            <p>Continuously records local segments, then compresses overnight to 720p @ 5 fps HEVC CQ 38 + 16k AAC (~1.5 GB/day across 4 cameras) and syncs on a bandwidth-throttled schedule.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Any go2rtc Camera</span>
+            <h3>RTSP, ONVIF &amp; Xiaomi Support</h3>
+            <p>Works with Reolink, Hikvision, Tapo, Wyze, Dahua, and Xiaomi cameras via loopback-only <code>go2rtc</code>. Optional FP16 YOLO11s object detection draws bounding boxes directly onto the grid buffer.</p>
+          </article>
+          <article class="card">
+            <span class="tag">Defense in Depth</span>
+            <h3>Loopback Isolation &amp; Telemetry</h3>
+            <p><code>go2rtc</code> stays strictly on <code>127.0.0.1</code>. All external traffic terminates through <code>lan-proxy.mjs</code> with CSP/HSTS headers and daily unique host + invalid login telemetry on TV.</p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <div class="wrap">
+        <h2>System Architecture</h2>
+        <p class="sec-sub">100% local LAN video pipeline with zero idle internet usage. Read the full engineering deep dive in <a href="https://github.com/atulmangat/go2rtc-home-nvr/blob/main/docs/ARCHITECTURE.md">ARCHITECTURE.md</a>.</p>
+        <img class="media" src="./assets/architecture-overview.png" width="1600" height="900" loading="lazy"
+             alt="go2rtc Home NVR architecture diagram from RTSP, ONVIF, and Xiaomi cameras through go2rtc, NVENC grid, secure proxy, Android TV, and mobile PWA" />
+
+        <div class="grid-2" style="margin-top: 28px;">
+          <div>
+            <img class="media" src="./assets/tv-grid-showcase.png" width="1600" height="900" loading="lazy"
+                 alt="Android TV 2x2 security camera grid monitor with live HUD and siren trigger" />
+          </div>
+          <div>
+            <img class="media" src="./assets/mobile-pwa-showcase.png" width="1600" height="900" loading="lazy"
+                 alt="Self-hosted iOS and Android mobile PWA with 2x2 grid, pinch-to-zoom, and PTZ controls" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section id="compare">
+      <div class="wrap">
+        <h2>How It Compares</h2>
+        <p class="sec-sub">A focused, lightweight alternative to Frigate and Blue Iris when you want a fast Windows + NVIDIA GPU NVR without Docker or paid licenses.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Feature</th>
+                <th>go2rtc Home NVR</th>
+                <th>Frigate</th>
+                <th>Blue Iris</th>
+                <th>Vendor Cloud Apps</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>License / Cost</td><td>Free (MIT)</td><td>Free (MIT)</td><td>Paid (Windows)</td><td>Subscription</td></tr>
+              <tr><td>Dependencies</td><td>Node.js + FFmpeg + go2rtc (0 npm deps)</td><td>Docker + MQTT + YAML</td><td>Windows installer</td><td>Proprietary cloud</td></tr>
+              <tr><td>Stall-Proof 2×2 Grid</td><td>Decoupled 20 fps NVENC YUV420p ring</td><td>Browser WebRTC / MSE</td><td>Built-in</td><td>Often stutters</td></tr>
+              <tr><td>Native Android TV App</td><td>Included (~33 KB zero-copy HEVC APK)</td><td>Community / HA dashboard</td><td>Third-party</td><td>Rarely supported</td></tr>
+              <tr><td>Mobile Remote Access</td><td>Hardened PWA + 10s heartbeat cutoff</td><td>Via HA / reverse proxy</td><td>Paid mobile app</td><td>Cloud relay</td></tr>
+              <tr><td>Cloud Backup Size</td><td>~90% smaller (720p @ 5 fps HEVC)</td><td>External sync</td><td>External sync</td><td>Paid cloud tiers</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <section id="quickstart">
+      <div class="wrap">
+        <h2>Quick Start</h2>
+        <p class="sec-sub">Requires Node.js 20+, FFmpeg, and the <code>go2rtc</code> binary. No <code>npm install</code> needed.</p>
+        <pre><code>git clone https://github.com/atulmangat/go2rtc-home-nvr.git
+cd go2rtc-home-nvr
+cp config/go2rtc.yaml.example go2rtc/go2rtc.yaml
+# Edit go2rtc/go2rtc.yaml with your RTSP, ONVIF, or Xiaomi streams
+powershell -ExecutionPolicy Bypass -File .\scripts\start-all.ps1</code></pre>
+      </div>
+    </section>
+
+    <section id="faq">
+      <div class="wrap">
+        <h2>Frequently Asked Questions</h2>
+        <details open>
+          <summary>Which security cameras does go2rtc Home NVR support?</summary>
+          <p>Any camera <a href="https://github.com/AlexxIT/go2rtc">go2rtc</a> can ingest: RTSP and ONVIF IP cameras (Hikvision, Reolink, Tapo, Dahua, Wyze, etc.) and Xiaomi Mi Home cameras. See <a href="https://github.com/atulmangat/go2rtc-home-nvr/blob/main/docs/CAMERAS.md">docs/CAMERAS.md</a> for the full compatibility matrix.</p>
+        </details>
+        <details>
+          <summary>Does it send my live video to the cloud?</summary>
+          <p>No. Live video stays 100% on your LAN. Remote viewing runs directly over your own HTTPS tunnel (Cloudflare Tunnel, Tailscale, Caddy, or Nginx) through the authenticated proxy, and optional backups write compressed clips to a local sync folder you choose.</p>
+        </details>
+        <details>
+          <summary>Does it work without an NVIDIA GPU?</summary>
+          <p>Yes — <code>hevc_nvenc</code> is recommended for minimal CPU usage at 20 fps and fast overnight backup compression, and CPU fallback (<code>libx265</code>/<code>libx264</code>) works on systems without an NVIDIA card.</p>
+        </details>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <div class="foot-links">
+        <a href="https://github.com/atulmangat/go2rtc-home-nvr">GitHub</a>
+        <a href="https://github.com/atulmangat/go2rtc-home-nvr/blob/main/docs/SETUP.md">Setup Guide</a>
+        <a href="https://github.com/atulmangat/go2rtc-home-nvr/blob/main/docs/SECURITY.md">Security</a>
+        <a href="https://github.com/atulmangat/go2rtc-home-nvr/blob/main/docs/CAMERAS.md">Cameras</a>
+        <a href="https://github.com/atulmangat/go2rtc-home-nvr/discussions">Discussions</a>
+      </div>
+      <p>Released under the MIT License · Built for self-hosters who own their footage.</p>
+    </div>
+  </footer>
+</body>
+</html>
