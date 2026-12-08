@@ -4,7 +4,7 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
   <title>go2rtc Home NVR — Self-Hosted 24/7 NVR for RTSP, ONVIF &amp; Xiaomi Cameras</title>
-  <meta name="description" content="Zero-npm-dependency, local-first 24/7 home NVR for any go2rtc camera (RTSP, ONVIF, Xiaomi). Features a 20 fps NVENC 2x2 grid, 33 KB native Android TV app, hardened iOS/Android mobile PWA, and 90% smaller GPU cloud backups." />
+  <meta name="description" content="Zero-npm-dependency, local-first 24/7 home NVR for any go2rtc camera (RTSP, ONVIF, Xiaomi). Features a dynamic N-camera NVENC/CPU grid, hardened /admin control panel, 33 KB Android TV app, mobile PWA, and pluggable S3/R2/MinIO/WebDAV/rclone cloud backups." />
   <meta name="robots" content="index, follow" />
   <link rel="canonical" href="https://atulmangat.github.io/go2rtc-home-nvr/" />
 
@@ -218,9 +218,9 @@
       <div class="pill"><span class="dot"></span> MIT Licensed · Zero npm Dependencies · Local-First</div>
       <h1>Self-Hosted 24/7 Home NVR for Any go2rtc Camera</h1>
       <p class="lead">
-        Turn RTSP, ONVIF, and Xiaomi cameras into a rock-solid local NVR on Windows with an NVIDIA GPU:
-        decoupled <strong>20 fps NVENC 2×2 grid</strong>, a <strong>33 KB native Android TV app</strong>,
-        a <strong>hardened mobile PWA</strong>, and <strong>90%-smaller GPU cloud backups</strong>.
+        Turn any number of RTSP, ONVIF, and Xiaomi cameras into a rock-solid local NVR on Docker, Linux, or Windows:
+        <strong>dynamic N-camera NVENC/CPU grid</strong>, hardened <strong><code>/admin</code> control panel</strong>,
+        <strong>33 KB native Android TV app</strong>, <strong>mobile PWA</strong>, and <strong>S3 / R2 / MinIO / WebDAV / rclone</strong> backups.
       </p>
       <div class="cta-row">
         <a class="btn" href="https://github.com/atulmangat/go2rtc-home-nvr">GitHub Repository</a>
@@ -237,19 +237,19 @@
         <p class="sec-sub">Every service uses built-in Node.js modules, FFmpeg, and loopback-only go2rtc — no Docker overhead, no paid subscriptions, and no vendor cloud relay.</p>
         <div class="grid-3">
           <article class="card">
-            <span class="tag">GPU Compositor</span>
-            <h3>Stall-Proof 20 fps NVENC 2×2 Grid</h3>
-            <p>Four independent FFmpeg decoders feed per-camera YUV420p frame rings into a monotonic 50 ms compositor and Closed-GOP <code>hevc_nvenc</code> encoder. One flaky Wi-Fi camera never freezes the other three.</p>
+            <span class="tag">GPU / CPU Compositor</span>
+            <h3>Dynamic N-Camera Grid (1×1 → 4×4+)</h3>
+            <p>Independent FFmpeg decoders feed per-camera YUV420p rings into a monotonic 20 fps compositor (<code>hevc_nvenc</code> or CPU <code>libx264</code>/<code>libx265</code>). Supports any N cameras with live <code>/admin</code> on/off reload.</p>
           </article>
           <article class="card">
-            <span class="tag">Living-Room Monitor</span>
-            <h3>33 KB Native Android TV App</h3>
-            <p>Zero-copy <code>MediaCodec</code> + <code>SurfaceView</code> HEVC decoding compiled directly with <code>javac</code>/<code>d8</code>/<code>aapt2</code>. Includes D-pad switching, 6-click all-camera siren, and a live security HUD.</p>
+            <span class="tag">Control Panel</span>
+            <h3>Hardened /admin Panel</h3>
+            <p>Toggle individual cameras on/off for the grid and recording, tune upload windows and retention, and test storage connections live — with automatic secret masking and CSRF protection.</p>
           </article>
           <article class="card">
-            <span class="tag">Remote Access</span>
-            <h3>Hardened iOS &amp; Android Mobile PWA</h3>
-            <p>Timing-safe API key auth, <code>HttpOnly; SameSite=Strict</code> cookies, CSWSH checks, persistent 3-strike 1-hour lockouts, 1×–5× pinch-to-zoom, and a 10-second heartbeat reaper (0 B/s idle uplink).</p>
+            <span class="tag">Pluggable Storage</span>
+            <h3>S3, R2, MinIO, WebDAV &amp; rclone</h3>
+            <p>Compresses clips ~90% smaller (720p @ 5 fps HEVC) and uploads to Local/NAS/Google Drive, any S3-compatible bucket via native AWS SigV4, WebDAV, or rclone — with zero npm dependencies.</p>
           </article>
           <article class="card">
             <span class="tag">Off-Peak Archival</span>
@@ -280,12 +280,16 @@
         <div class="grid-2" style="margin-top: 28px;">
           <div>
             <img class="media" src="./assets/tv-grid-showcase.png" width="1600" height="900" loading="lazy"
-                 alt="Android TV 2x2 security camera grid monitor with live HUD and siren trigger" />
+                 alt="Android TV security camera grid monitor with live HUD and siren trigger" />
           </div>
           <div>
             <img class="media" src="./assets/mobile-pwa-showcase.png" width="1600" height="900" loading="lazy"
-                 alt="Self-hosted iOS and Android mobile PWA with 2x2 grid, pinch-to-zoom, and PTZ controls" />
+                 alt="Self-hosted iOS and Android mobile PWA with grid, pinch-to-zoom, and PTZ controls" />
           </div>
+        </div>
+        <div style="margin-top: 28px;">
+          <img class="media" src="./assets/admin-panel-showcase.png" width="1600" height="900" loading="lazy"
+               alt="go2rtc Home NVR /admin control panel with N-camera on/off switches and S3, R2, MinIO, WebDAV, and rclone storage" />
         </div>
       </div>
     </section>

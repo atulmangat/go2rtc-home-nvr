@@ -6,7 +6,7 @@
 
 <p align="center">
   <strong>Zero-bloat, local-first 24/7 Home NVR for RTSP, ONVIF &amp; Xiaomi cameras — anything <a href="https://github.com/AlexxIT/go2rtc">go2rtc</a> can read.</strong><br/>
-  20 fps GPU-composited 2×2 grid · 33 KB native Android TV app · Hardened iOS/Android Mobile PWA · 90%-smaller cloud backup
+  Dynamic N-camera grid · Hardened <code>/admin</code> panel · 33 KB native Android TV app · Mobile PWA · S3 / R2 / MinIO / WebDAV / rclone backups
 </p>
 
 <p align="center">
@@ -74,6 +74,14 @@ Off-the-shelf camera apps lock your footage behind cloud subscriptions, stutter 
 - **Installable PWA** with dark glassmorphic UI, instant grid autoplay, tap-to-reveal HUD, fullscreen mode, and **1×–5× pinch-to-zoom & pan**.
 - **2×2 Grid + Solo PTZ:** Switch seamlessly between the 2×2 composite view and individual camera streams with serialized pan/tilt controls.
 - **Zero wasted bandwidth:** Uses a 10-second server heartbeat (`POST /api/heartbeat`) and `pagehide` / `visibilitychange` hooks to immediately tear down upstream MSE/WebSocket streams when you lock your phone or switch apps.
+
+### Admin Control Panel &amp; Pluggable Cloud Storage (`/admin`)
+<p align="center">
+  <img src="./docs/assets/admin-panel-showcase.png" alt="go2rtc Home NVR admin control panel with N-camera on/off switches and S3, Cloudflare R2, MinIO, WebDAV, and rclone storage settings" width="100%" />
+</p>
+
+- **Dynamic N-Camera Grid (`1×1` → `4×4`+):** Toggle any camera's **Master**, **Grid**, and **Record** switches live at `/admin` — `grid-stream.mjs` and `backup-daemon.mjs` reconcile automatically within seconds without dropping active TV or mobile streams.
+- **Upload Anywhere (0 npm deps):** Choose **Local / NAS / Google Drive**, **S3-compatible** (AWS S3, Cloudflare R2, MinIO, Backblaze B2, Wasabi via native AWS SigV4), **WebDAV** (Nextcloud/Synology), or **rclone** (70+ cloud providers), with a built-in **Test Storage Connection** button and automatic secret masking.
 
 ---
 
@@ -215,12 +223,15 @@ Contributions and PRs are very welcome! Check [Issues](https://github.com/atulma
 ```text
 go2rtc-home-nvr/
 ├── server/
-│   ├── lan-proxy.mjs            # Authenticated reverse proxy, security engine & telemetry
-│   ├── grid-stream.mjs          # 20 fps NVENC 2x2 YUV420p compositor & wedged-camera reaper
+│   ├── lan-proxy.mjs            # Authenticated reverse proxy, /admin APIs, security engine & telemetry
+│   ├── grid-stream.mjs          # Dynamic N-camera 20 fps NVENC/CPU compositor & stall reaper
+│   ├── nvr-config.mjs           # Shared runtime config store (camera toggles, layout math, storage)
 │   ├── yolo-overlay.mjs         # Optional real-time YOLO bounding-box overlay bridge
+│   ├── admin/                   # Hardened /admin web control panel (camera on/off & storage UI)
 │   └── mobile/                  # Hardened Mobile PWA (index.html, manifest, icon)
 ├── backup/
-│   └── backup-daemon.mjs        # 24/7 segmented recorder + GPU off-peak cloud compressor
+│   ├── backup-daemon.mjs        # 24/7 segmented recorder + GPU/CPU off-peak compressor
+│   └── storage-backends.mjs     # Zero-dep storage drivers: Local/NAS, S3 SigV4, WebDAV, rclone
 ├── android-tv/
 │   ├── src/com/example/micamerastv/CameraActivity.java
 │   ├── AndroidManifest.xml
@@ -231,23 +242,31 @@ go2rtc-home-nvr/
 │   ├── yolo-worker.py           # Optional Ultralytics YOLO11s inference worker
 │   └── requirements.txt
 ├── scripts/
-│   ├── start-all.ps1            # Launch all 4 services
+│   ├── start-linux.sh           # Bare-metal Linux/macOS launcher
+│   ├── start-all.ps1            # Windows launcher for all 4 services
 │   ├── stop-all.ps1             # Cleanly stop all services
 │   ├── start-service.ps1        # Supervised single-service runner with auto-restart
 │   ├── install-autostart.ps1    # Windows Task Scheduler installer
 │   └── run-service-headless.vbs # Hidden window launcher for Task Scheduler
 ├── config/
 │   ├── go2rtc.yaml.example      # Sanitized loopback-only go2rtc config template
+│   ├── nvr-config.json.example  # Camera on/off & S3/WebDAV/rclone storage template
 │   └── grid-features.json.example
 ├── docs/
+│   ├── index.html               # GitHub Pages landing site (with JSON-LD & sitemap)
 │   ├── ARCHITECTURE.md          # Pipeline & protocol deep dive
 │   ├── SETUP.md                 # End-to-end installation & deployment guide
 │   ├── CAMERAS.md               # Camera compatibility matrix & how to add yours
 │   ├── SECURITY.md              # Threat model, auth, lockout & tunnel hardening
-│   └── assets/                  # Architecture diagrams & UI showcases
+│   └── assets/                  # HiDPI architecture diagrams & UI showcases
+├── Dockerfile
+├── docker-compose.yml
+├── package.json                 # Zero-dependency manifest ("dependencies": {}) + npm run check
 ├── .env.example
 ├── .gitignore
 ├── llms.txt                     # Concise project summary for AI agents and search
+├── CHANGELOG.md
+├── CODE_OF_CONDUCT.md
 ├── CONTRIBUTING.md
 ├── SECURITY.md
 └── LICENSE

@@ -1,6 +1,6 @@
 # go2rtc Home NVR
 
-> Self-hosted, local-first 24/7 home NVR (network video recorder) for any camera go2rtc can ingest: RTSP, ONVIF and Xiaomi Mi Home. Zero npm dependencies (Node.js 20+ and FFmpeg). Features a stall-proof 20 fps NVENC HEVC 2x2 grid, a ~33 KB native Android TV monitor app, a hardened mobile PWA (iOS/Android), optional YOLO11s overlay, and off-peak GPU-compressed backup (~90% smaller). MIT licensed.
+> Self-hosted, local-first 24/7 home NVR (network video recorder) for any camera go2rtc can ingest: RTSP, ONVIF and Xiaomi Mi Home. Zero npm dependencies (Node.js 20+ and FFmpeg, Docker Compose or Windows/Linux). Features a dynamic N-camera NVENC/CPU grid (1x1 to 4x4+), a hardened /admin control panel (per-camera on/off & storage config), a ~33 KB native Android TV monitor app, a hardened mobile PWA (iOS/Android), optional YOLO11s overlay, and pluggable cloud backups (~90% smaller) to Local/NAS, S3/R2/MinIO/B2 (native AWS SigV4), WebDAV, or rclone. MIT licensed.
 
 Key facts:
 - Runs on Windows 10/11 with an NVIDIA GPU (Linux/macOS work for the Node services with wrapper changes).
@@ -15,8 +15,10 @@ Key facts:
 - [Security](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/docs/SECURITY.md): threat model, hardening checklist, known limitations
 
 ## Source
-- [server/grid-stream.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/server/grid-stream.mjs): per-camera decoders, monotonic 20 fps compositor, hevc_nvenc
-- [server/lan-proxy.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/server/lan-proxy.mjs): authenticated gateway and mobile PWA host
+- [server/grid-stream.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/server/grid-stream.mjs): dynamic N-camera decoders, monotonic 20 fps compositor, hevc_nvenc/libx264/libx265
+- [server/lan-proxy.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/server/lan-proxy.mjs): authenticated gateway, /admin control panel APIs, and mobile PWA host
+- [server/nvr-config.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/server/nvr-config.mjs): shared runtime config store, N-camera grid layout math, secret redaction
+- [backup/storage-backends.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/backup/storage-backends.mjs): zero-dependency Local/NAS, S3 SigV4, WebDAV, and rclone upload drivers
 - [backup/backup-daemon.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/backup/backup-daemon.mjs): recording, compression, scheduled sync
 - [android-tv/](https://github.com/atulmangat/go2rtc-home-nvr/tree/main/android-tv): single-activity MediaCodec HEVC app, built with javac/d8/aapt2
 
