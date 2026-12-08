@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & Show-and-Tell (GitHub Discussions)
+    url: https://github.com/atulmangat/go2rtc-home-nvr/discussions
+    about: Ask setup questions, share your homelab setup, or discuss camera configs.
+  - name: Security Vulnerability (Private Advisory)
+    url: https://github.com/atulmangat/go2rtc-home-nvr/security/advisories/new
+    about: Please report security issues privately instead of opening a public issue.

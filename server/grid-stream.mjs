@@ -25,9 +25,10 @@ import { performance } from 'node:perf_hooks';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { YoloOverlayController } from './yolo-overlay.mjs';
 
-const GO2RTC_HOST = '127.0.0.1';
-const GO2RTC_HTTP_PORT = 1984;
-const GO2RTC_RTSP_PORT = 8554;
+const GO2RTC_HOST = process.env.GO2RTC_HOST || '127.0.0.1';
+const GO2RTC_HTTP_PORT = Number(process.env.GO2RTC_PORT || 1984);
+const GO2RTC_RTSP_PORT = Number(process.env.GO2RTC_RTSP_PORT || 8554);
+const GRID_ENCODER = (process.env.GRID_ENCODER || 'hevc_nvenc').trim();
 const TARGET_RTSP_URL = process.env.GRID_RTSP_URL || `rtsp://${GO2RTC_HOST}:${GO2RTC_RTSP_PORT}/grid`;
 const DEFAULT_CAMERAS = ['Front Door', 'Backyard', 'Driveway', 'Patio'];
 
@@ -59,9 +60,9 @@ const GRID_FRAME_BYTES = GRID_Y_LEN + GRID_U_LEN * 2; // 3,110,400 bytes
 
 const ENCODER_STALL_MS = 6000;
 const ENCODER_STARTUP_MS = 10000;
-const CAMERA_STARTUP_MS = 18000;
-const CAMERA_STALL_MS = 12000;
-const CAMERA_OFFLINE_DIM_MS = 45000;
+const CAMERA_STARTUP_MS = 12000;
+const CAMERA_STALL_MS = 8000;
+const CAMERA_OFFLINE_DIM_MS = 30000;
 
 fs.mkdirSync(path.dirname(LOG_FILE), { recursive: true });
 
@@ -247,13 +248,13 @@ class CameraDecoderWorker {
       '-threads', '2',
       '-rtsp_transport', 'tcp',
       '-timeout', '8000000',
-      '-buffer_size', '131072',
+      '-buffer_size', '262144',
       '-reorder_queue_size', '0',
       '-fflags', '+nobuffer+discardcorrupt',
       '-flags', 'low_delay',
       '-max_delay', '0',
-      '-probesize', '262144',
-      '-analyzeduration', '500000',
+      '-probesize', '1048576',
+      '-analyzeduration', '3000000',
       '-i', rtspUrl,
       '-an',
       '-vf', `scale=${TILE_W}:${TILE_H}:flags=bicubic:force_original_aspect_ratio=decrease,pad=${TILE_W}:${TILE_H}:(ow-iw)/2:(oh-ih)/2:color=0x0f172a`,
@@ -363,6 +364,55 @@ function spawnEncoder() {
     encProc = null;
   }
 
+  const codecArgs =
+    GRID_ENCODER === 'libx264'
+      ? [
+          '-c:v', 'libx264',
+          '-preset', 'ultrafast',
+          '-tune', 'zerolatency',
+          '-crf', '24',
+          '-maxrate', '4500k',
+          '-bufsize', '3500k',
+          '-g', String(TARGET_FPS),
+          '-keyint_min', String(TARGET_FPS),
+          '-sc_threshold', '0',
+          '-bf', '0',
+        ]
+      : GRID_ENCODER === 'libx265'
+        ? [
+            '-c:v', 'libx265',
+            '-preset', 'ultrafast',
+            '-tune', 'zerolatency',
+            '-crf', '26',
+            '-x265-params', `keyint=${TARGET_FPS}:min-keyint=${TARGET_FPS}:scenecut=0:bframes=0`,
+          ]
+        : [
+            '-c:v', GRID_ENCODER,
+            '-preset', 'p4',
+            '-tune', 'll',
+            '-rc', 'vbr',
+            '-cq', '23',
+            '-b:v', '0',
+            '-maxrate', '4500k',
+            '-bufsize', '3500k',
+            // 1 s IDR interval: a viewer that drops frames until the next keyframe freezes at most ~1 s.
+            '-g', String(TARGET_FPS),
+            '-strict_gop', '1',
+            '-no-scenecut', '1',
+            '-forced-idr', '1',
+            '-dpb_size', '1',
+            '-refs', '1',
+            '-nonref_p', '0',
+            '-aud', '0',
+            '-bf', '0',
+            '-rc-lookahead', '0',
+            '-spatial-aq', '0',
+            '-temporal-aq', '0',
+            '-zerolatency', '1',
+            '-delay', '0',
+            '-bsf:v', 'filter_units=remove_types=39',
+          ];
+
   const args = [
     '-hide_banner',
     '-loglevel', 'warning',
@@ -373,31 +423,7 @@ function spawnEncoder() {
     '-r', String(TARGET_FPS),
     '-i', 'pipe:0',
     '-an',
-    '-c:v', 'hevc_nvenc',
-    '-preset', 'p4',
-    '-tune', 'll',
-    '-rc', 'vbr',
-    '-cq', '23',
-    '-b:v', '0',
-    '-maxrate', '4500k',
-    '-bufsize', '3500k',
-    // 1 s IDR interval (was 2 s): a viewer that drops frames until the next keyframe now freezes
-    // at most ~1 s instead of ~2 s.
-    '-g', String(TARGET_FPS),
-    '-strict_gop', '1',
-    '-no-scenecut', '1',
-    '-forced-idr', '1',
-    '-dpb_size', '1',
-    '-refs', '1',
-    '-nonref_p', '0',
-    '-aud', '0',
-    '-bf', '0',
-    '-rc-lookahead', '0',
-    '-spatial-aq', '0',
-    '-temporal-aq', '0',
-    '-zerolatency', '1',
-    '-delay', '0',
-    '-bsf:v', 'filter_units=remove_types=39',
+    ...codecArgs,
     '-pix_fmt', 'yuv420p',
     '-muxdelay', '0',
     '-muxpreload', '0',
@@ -406,7 +432,7 @@ function spawnEncoder() {
     TARGET_RTSP_URL,
   ];
 
-  log(`[grid] Launching RTX 3060 NVENC encoder (${GRID_W}x${GRID_H}@${TARGET_FPS}fps LL VBR CQ23 p4 dpb=1 no-SEI, 2s IDR) -> ${TARGET_RTSP_URL}`);
+  log(`[grid] Launching ${GRID_ENCODER} encoder (${GRID_W}x${GRID_H}@${TARGET_FPS}fps, 1s IDR) -> ${TARGET_RTSP_URL}`);
   const proc = spawn(FFMPEG_BIN, args, { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   encProc = proc;
   encReady = true;

@@ -1300,8 +1300,8 @@ let lastGridHealAt = 0;
 let lastGo2rtcHealAt = 0;
 let lastGo2rtcRecycleAt = 0;
 const cameraFreezeTracker = new Map(); // streamName -> { lastBytes, frozenTicks }
-const WEDGED_FREEZE_TICKS = 6; // 6 * 20s = 120s completely frozen while producer tracks remain open
-const GO2RTC_RECYCLE_COOLDOWN_MS = 15 * 60 * 1000;
+const WEDGED_FREEZE_TICKS = 3; // 3 * 20s = 60s completely frozen while producer tracks remain open
+const GO2RTC_RECYCLE_COOLDOWN_MS = 3 * 60 * 1000;
 
 function triggerScheduledTask(taskName) {
   execFile(
@@ -1387,7 +1387,7 @@ setInterval(async () => {
       lastGo2rtcRecycleAt = now;
       cameraFreezeTracker.clear();
       console.warn(
-        `[lan-proxy] Watchdog: camera "${wedgedCamera.name}" producer wedged (frozen at ${wedgedCamera.bytes}B for >=120s, C=${wedgedCamera.consumers}) — recycling MiCameras-go2rtc`
+        `[lan-proxy] Watchdog: camera "${wedgedCamera.name}" producer wedged (frozen at ${wedgedCamera.bytes}B for >=60s, C=${wedgedCamera.consumers}) — recycling MiCameras-go2rtc`
       );
       recycleGo2rtcTask();
     }

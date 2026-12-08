@@ -10,11 +10,22 @@
 </p>
 
 <p align="center">
+  <a href="https://github.com/atulmangat/go2rtc-home-nvr/actions/workflows/ci.yml"><img alt="CI Status" src="https://github.com/atulmangat/go2rtc-home-nvr/actions/workflows/ci.yml/badge.svg" /></a>
+  <a href="https://github.com/atulmangat/go2rtc-home-nvr/releases"><img alt="Latest Release" src="https://img.shields.io/github/v/release/atulmangat/go2rtc-home-nvr?color=10b981" /></a>
+  <a href="https://github.com/atulmangat/go2rtc-home-nvr/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/atulmangat/go2rtc-home-nvr?style=flat&color=fbbf24" /></a>
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg" />
-  <img alt="Node.js 20+" src="https://img.shields.io/badge/Node.js-20%2B-339933?logo=nodedotjs&logoColor=white" />
   <img alt="Zero npm Dependencies" src="https://img.shields.io/badge/npm_dependencies-0-10b981" />
+  <img alt="Docker Ready" src="https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white" />
   <img alt="Android TV" src="https://img.shields.io/badge/Android_TV-33_KB_APK-a855f7?logo=android&logoColor=white" />
-  <img alt="NVENC HEVC" src="https://img.shields.io/badge/NVENC-HEVC_20fps-76b900?logo=nvidia&logoColor=white" />
+</p>
+
+<p align="center">
+  <a href="#architecture-overview">Architecture</a> ·
+  <a href="#how-it-compares">Compare</a> ·
+  <a href="#quick-start">Quick Start (Docker &amp; Windows)</a> ·
+  <a href="#resource-benchmarks">Benchmarks</a> ·
+  <a href="#roadmap">Roadmap</a> ·
+  <a href="https://atulmangat.github.io/go2rtc-home-nvr/">Website</a>
 </p>
 
 ---
@@ -105,15 +116,35 @@ Video, grid, backup and the TV/mobile apps work with any camera go2rtc can inges
 
 ## Quick Start
 
-### Prerequisites
-- **Windows 10/11** (Linux/macOS also work for the Node.js services with minor service-wrapper adjustments)
+### Option A: Docker Compose (Linux, macOS, Windows — 60 Seconds)
+
+Works out of the box on any x86_64/ARM host using CPU `libx264` (or set `GRID_ENCODER=hevc_nvenc` in `docker-compose.yml` for NVIDIA GPU acceleration):
+
+```bash
+git clone https://github.com/atulmangat/go2rtc-home-nvr.git
+cd go2rtc-home-nvr
+
+# 1. Create your private go2rtc config (gitignored) & edit with your RTSP/ONVIF/Xiaomi streams
+cp config/go2rtc.yaml.example go2rtc/go2rtc.yaml
+touch server/api-key.txt
+
+# 2. Launch go2rtc (loopback-only) + proxy + 2x2 grid + backup daemon
+docker compose up -d --build
+
+# 3. Get your auto-generated login key and open http://<YOUR_HOST_IP>:1985/mobile
+cat server/api-key.txt
+```
+
+### Option B: Native Windows (or Bare-Metal Linux/macOS)
+
+#### Prerequisites
 - **Node.js 20+** (zero `npm install` needed!)
-- **FFmpeg** on `PATH` (with `hevc_nvenc` for NVIDIA GPU acceleration, or CPU `libx265`/`libx264` fallback)
-- **[go2rtc](https://github.com/AlexxIT/go2rtc/releases)** binary placed in `go2rtc/go2rtc.exe`
+- **FFmpeg** on `PATH` (with `hevc_nvenc` for NVIDIA GPU acceleration, or `GRID_ENCODER=libx264` / `libx265` CPU fallback)
+- **[go2rtc](https://github.com/AlexxIT/go2rtc/releases)** binary placed in `go2rtc/go2rtc.exe` (or `go2rtc/go2rtc` on Linux/macOS)
 - *(Optional)* **Python 3.10+ & PyTorch/Ultralytics** for `yolo/yolo-worker.py`
 - *(Optional)* **Android SDK Build-Tools** (`aapt2`, `d8`, `apksigner`) + JDK for building the 33 KB Android TV APK
 
-### 1. Clone & Configure
+#### 1. Clone & Configure
 ```bash
 git clone https://github.com/atulmangat/go2rtc-home-nvr.git
 cd go2rtc-home-nvr
@@ -127,24 +158,54 @@ cp .env.example .env
 
 Edit `go2rtc/go2rtc.yaml` with your camera URLs (`rtsp://...`, `onvif://...`, `xiaomi://...`, or any other [go2rtc source](https://github.com/AlexxIT/go2rtc#module-streams)). Keep `api.listen` and `rtsp.listen` on `127.0.0.1`.
 
-### 2. Start the Stack (Windows)
+#### 2. Start the Stack
 ```powershell
-# Launch go2rtc, LAN Proxy, 2x2 Grid Streamer, and Backup Daemon
+# Windows: Launch go2rtc, LAN Proxy, 2x2 Grid Streamer, and Backup Daemon
 powershell -ExecutionPolicy Bypass -File .\scripts\start-all.ps1
+```
+```bash
+# Linux / macOS:
+bash ./scripts/start-linux.sh
 ```
 
 On first run, `server/lan-proxy.mjs` automatically generates a cryptographically random API key in `server/api-key.txt` (gitignored).
 
-### 3. Open the Mobile Web View
+#### 3. Open the Mobile Web View
 Visit `http://<YOUR_PC_LAN_IP>:1985/mobile` on your phone or desktop and sign in with the key from `server/api-key.txt`.
 
-### 4. (Optional) Install Headless Autostart & Android TV App
+#### 4. (Optional) Install Headless Autostart & Android TV App
 ```powershell
 # Register Windows Task Scheduler autostart (runs headlessly on boot)
 powershell -ExecutionPolicy Bypass -File .\scripts\install-autostart.ps1
 ```
 
 For full Android TV build instructions, Cloudflare Tunnel HTTPS setup, and optional YOLO11s object detection, see **[docs/SETUP.md](./docs/SETUP.md)**.
+
+---
+
+## Resource Benchmarks
+
+Measured 24/7 on a Windows 11 desktop with an NVIDIA RTX 3060 running **4× 1080p HEVC cameras** simultaneously (2×2 grid + Android TV monitor + continuous backup):
+
+| Metric | Measured 24/7 Footprint |
+| :--- | :--- |
+| **Grid Output** | Locked **20.00 fps** 1080p HEVC (~2.5–3.5 Mbps Closed-GOP, 1 s IDR) |
+| **Idle Internet Upload** | **0 B/s** (10 s server heartbeat immediately kills backgrounded mobile streams) |
+| **Daily Cloud Backup Size** | **~1.5 GB/day** across all 4 cameras (720p @ 5 fps HEVC CQ 38 + 16k AAC — ~90% smaller than raw) |
+| **Android TV App Size** | **~33 KB APK** (zero third-party libraries, zero-copy hardware `MediaCodec`) |
+| **Node.js Dependencies** | **0** (`"dependencies": {}` in `package.json`) |
+
+---
+
+## Roadmap
+
+Contributions and PRs are very welcome! Check [Issues](https://github.com/atulmangat/go2rtc-home-nvr/issues) or [Discussions](https://github.com/atulmangat/go2rtc-home-nvr/discussions) to pick one up:
+
+- [ ] **ONVIF PTZ support** in `server/lan-proxy.mjs` (pan/tilt for Reolink, Tapo, Hikvision, Dahua)
+- [ ] **Intel QuickSync (QSV) & VAAPI** encoder presets in `server/grid-stream.mjs`
+- [ ] **Linux `systemd` service templates** alongside `scripts/start-linux.sh`
+- [ ] **Home Assistant MQTT / webhook sensors** (camera online status, daily web viewer count, invalid login alerts)
+- [ ] **Configurable 3×3 / 6-camera grid layouts** for larger camera setups
 
 ---
 

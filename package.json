@@ -1,0 +1,23 @@
+{
+  "name": "go2rtc-home-nvr",
+  "version": "1.0.0",
+  "description": "Self-hosted, local-first 24/7 home NVR for any go2rtc camera (RTSP, ONVIF, Xiaomi) with 20 fps NVENC 2x2 grid, 33 KB Android TV app, hardened mobile PWA, and 90%-smaller GPU cloud backup.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "homepage": "https://atulmangat.github.io/go2rtc-home-nvr/",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/atulmangat/go2rtc-home-nvr.git"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "check": "node --check server/lan-proxy.mjs && node --check server/grid-stream.mjs && node --check server/yolo-overlay.mjs && node --check backup/backup-daemon.mjs",
+    "start:proxy": "node server/lan-proxy.mjs",
+    "start:grid": "node server/grid-stream.mjs",
+    "start:backup": "node backup/backup-daemon.mjs"
+  },
+  "dependencies": {}
+}

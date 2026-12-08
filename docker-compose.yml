@@ -1,0 +1,91 @@
+# ==============================================================================
+# go2rtc Home NVR — Docker Compose Stack
+#
+# Architecture:
+# - `go2rtc` stays bound strictly to 127.0.0.1:1984 & 127.0.0.1:8554 inside a
+#   shared container network namespace (`network_mode: service:go2rtc`).
+# - Only the authenticated proxy port (1985) is published to your host LAN.
+# - Default encoder uses CPU `libx264` so it works on any Linux/macOS/ARM box.
+#   Set `GRID_ENCODER=hevc_nvenc` (and uncomment the NVIDIA `deploy` block below)
+#   to enable RTX/NVENC hardware acceleration.
+# ==============================================================================
+
+services:
+  go2rtc:
+    image: alexxit/go2rtc:latest
+    container_name: nvr-go2rtc
+    restart: unless-stopped
+    ports:
+      - "1985:1985"        # Authenticated LAN Proxy & Mobile PWA
+      - "8555:8555/tcp"    # Optional WebRTC
+      - "8555:8555/udp"
+    volumes:
+      - ./go2rtc/go2rtc.yaml:/config/go2rtc.yaml:ro
+
+  proxy:
+    build: .
+    container_name: nvr-proxy
+    restart: unless-stopped
+    network_mode: "service:go2rtc"
+    depends_on:
+      - go2rtc
+    command: ["node", "server/lan-proxy.mjs"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - PROXY_HOST=0.0.0.0
+      - PROXY_PORT=1985
+      - GO2RTC_HOST=127.0.0.1
+      - GO2RTC_PORT=1984
+    volumes:
+      - ./server/api-key.txt:/app/server/api-key.txt
+      - ./logs:/app/logs
+      - ./backup:/app/backup-state:ro
+
+  grid:
+    build: .
+    container_name: nvr-grid
+    restart: unless-stopped
+    network_mode: "service:go2rtc"
+    depends_on:
+      - go2rtc
+    command: ["node", "server/grid-stream.mjs"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - GO2RTC_HOST=127.0.0.1
+      - GRID_ENCODER=${GRID_ENCODER:-libx264}
+      - CAMERAS=${CAMERAS:-Front Door,Backyard,Driveway,Patio}
+    volumes:
+      - ./logs:/app/logs
+    # Uncomment below to enable NVIDIA NVENC GPU acceleration:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: 1
+    #           capabilities: [gpu, video]
+
+  backup:
+    build: .
+    container_name: nvr-backup
+    restart: unless-stopped
+    network_mode: "service:go2rtc"
+    depends_on:
+      - go2rtc
+    command: ["node", "backup/backup-daemon.mjs"]
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - GO2RTC_HOST=127.0.0.1
+      - RETENTION_DAYS=${RETENTION_DAYS:-3}
+      - COMPRESS_ENABLED=${COMPRESS_ENABLED:-true}
+    volumes:
+      - ./recordings:/app/recordings
+      - ./logs:/app/logs
+      # Optional: mount your cloud-sync / NAS folder for overnight archival
+      # - /mnt/nas/camera-backups:/backups

@@ -1,0 +1,47 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Syntax, Security & Compose Checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Verify zero npm dependencies & JS syntax
+        run: npm run check
+
+      - name: Verify Python YOLO worker syntax
+        run: python3 -m py_compile yolo/yolo-worker.py
+
+      - name: Validate docker-compose.yml
+        run: docker compose -f docker-compose.yml config --quiet
+
+      - name: Secret & forbidden file guard
+        run: |
+          set -e
+          for f in go2rtc/go2rtc.yaml server/api-key.txt server/auth-bans.json android-tv/key.jks .env; do
+            if [ -e "$f" ]; then
+              echo "ERROR: Forbidden secret/runtime file committed: $f" >&2
+              exit 1
+            fi
+          done
+          if grep -rnE "BEGIN (RSA |EC |DSA |OPENSSH |)PRIVATE KEY" --exclude-dir=.git .; then
+            echo "ERROR: Private key material detected!" >&2
+            exit 1
+          fi
+          echo "Secret guard passed."

@@ -1,0 +1,38 @@
+name: Camera Compatibility / Support
+description: Report a tested camera model or request PTZ / backchannel audio support
+title: "[Camera]: "
+labels: ["camera-support"]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Camera Brand & Model
+      placeholder: "e.g., Reolink E1 Zoom, TP-Link Tapo C200, Hikvision DS-2CD2143G2"
+    validations:
+      required: true
+  - type: dropdown
+    id: protocol
+    attributes:
+      label: go2rtc Source Protocol
+      options:
+        - "RTSP (rtsp://)"
+        - "ONVIF (onvif://)"
+        - "Xiaomi (xiaomi://)"
+        - "Tapo / HomeKit / Other go2rtc source"
+    validations:
+      required: true
+  - type: checkboxes
+    id: works
+    attributes:
+      label: What works today?
+      options:
+        - label: Live video in 2x2 grid & solo view
+        - label: Mobile PWA playback
+        - label: Android TV playback
+        - label: Two-way audio / siren backchannel
+        - label: PTZ (pan/tilt)
+  - type: textarea
+    id: notes
+    attributes:
+      label: Notes or Sanitized go2rtc.yaml Snippet (no passwords/tokens!)
+      placeholder: "Share codec (H.264/HEVC), resolution, FPS, or any quirks."
