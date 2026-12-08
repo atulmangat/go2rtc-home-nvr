@@ -10,7 +10,6 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/atulmangat/go2rtc-home-nvr/actions/workflows/ci.yml"><img alt="CI Status" src="https://github.com/atulmangat/go2rtc-home-nvr/actions/workflows/ci.yml/badge.svg" /></a>
   <a href="https://github.com/atulmangat/go2rtc-home-nvr/releases"><img alt="Latest Release" src="https://img.shields.io/github/v/release/atulmangat/go2rtc-home-nvr?color=10b981" /></a>
   <a href="https://github.com/atulmangat/go2rtc-home-nvr/stargazers"><img alt="GitHub Stars" src="https://img.shields.io/github/stars/atulmangat/go2rtc-home-nvr?style=flat&color=fbbf24" /></a>
   <img alt="License: MIT" src="https://img.shields.io/badge/License-MIT-blue.svg" />

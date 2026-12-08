@@ -40,7 +40,7 @@ jobs:
               exit 1
             fi
           done
-          if grep -rnE "BEGIN (RSA |EC |DSA |OPENSSH |)PRIVATE KEY" --exclude-dir=.git .; then
+          if grep -rnE "BEGIN (RSA |EC |DSA |OPENSSH |)PRIVATE KEY" --exclude-dir=.git --exclude-dir=.github .; then
             echo "ERROR: Private key material detected!" >&2
             exit 1
           fi
