@@ -5,8 +5,8 @@
 <h1 align="center">go2rtc Home NVR</h1>
 
 <p align="center">
-  <strong>Zero-bloat, local-first 24/7 Home NVR for RTSP, ONVIF &amp; Xiaomi cameras — anything <a href="https://github.com/AlexxIT/go2rtc">go2rtc</a> can read.</strong><br/>
-  Dynamic N-camera grid · Hardened <code>/admin</code> panel · 33 KB native Android TV app · Mobile PWA · S3 / R2 / MinIO / WebDAV / rclone backups
+  <strong>You already paid for the cameras. Stop paying monthly subscriptions to watch your own home.</strong><br/>
+  Zero vendor lock-in · 100% private local video · Any RTSP, ONVIF, or Xiaomi camera · Living-room TV, Phone, Admin Panel &amp; Your Own Cloud
 </p>
 
 <p align="center">
@@ -29,19 +29,27 @@
 
 ---
 
-## Why This Exists
+## Why I Built This
 
-Off-the-shelf camera apps lock your footage behind cloud subscriptions, stutter on 2×2 multi-views, and refuse to run cleanly on a living-room TV. Meanwhile, full enterprise NVR suites can be heavy to deploy and tune on a Windows home box.
+Buy a $30 home security camera today and you're immediately trapped:
+- **Pay monthly subscriptions** just to keep more than a few seconds of your own footage.
+- **Locked into one brand's app** — mix two camera brands and you're juggling apps that buffer, nag you with upsells, and break on your living-room TV.
+- **Your private home video streams through someone else's cloud** — even when you're sitting on your own couch.
 
-**go2rtc Home NVR** is a self-hosted, local-first network video recorder (NVR) for RTSP, ONVIF and Xiaomi cameras. It is a battle-tested, **zero-npm-dependency** Node.js + FFmpeg + `go2rtc` stack built to run 24/7 on a Windows PC with an NVIDIA GPU (or CPU fallback):
+**go2rtc Home NVR** gives you your cameras back. Run it on any spare PC, mini-PC, or Docker box and get a fast, private, subscription-free home surveillance system that works with **any camera [go2rtc](https://github.com/AlexxIT/go2rtc) supports** (RTSP, ONVIF, Reolink, Tapo, Hikvision, Wyze, Xiaomi, and more):
 
-| Component | What It Does | Highlights |
-| :--- | :--- | :--- |
-| **Loopback `go2rtc`** | Connects to RTSP, ONVIF, Xiaomi (`xiaomi://`) and other go2rtc-supported cameras | Bound strictly to `127.0.0.1` — never exposed directly |
-| **Dynamic N-Camera Grid (`server/grid-stream.mjs`)** | Composites **any N cameras** (`1×1`, `2×2`, `3×2`, `3×3`, `4×4`, …) into 1080p @ 20 fps HEVC/H.264 | Monotonic YUV420p frame ring, auto-recycles wedged cameras, live on/off reload, optional YOLO11s overlay |
-| **Hardened Proxy, Mobile PWA & Admin UI (`server/lan-proxy.mjs`)** | Single authenticated gateway for `/mobile` + `/admin` control panel | Per-camera on/off, storage config UI, 3-strike 1h ban, timing-safe auth, `HttpOnly; SameSite=Strict`, CSWSH protection, 10s heartbeat reaper |
-| **Native Android TV App (`android-tv/`)** | 24/7 living-room monitor with zero-copy MediaCodec HEVC decoding | ~33 KB APK, D-pad grid / solo toggle, 6-click all-camera siren beacon, live daily Web Viewer & invalid-login HUD |
-| **Pluggable Cloud Backup (`backup/backup-daemon.mjs`)** | Continuous segmented recording + off-peak GPU/CPU compression (~90% smaller) | Uploads to **Local/NAS/Google Drive**, **S3-compatible** (AWS S3, Cloudflare R2, MinIO, Backblaze B2, Wasabi — native SigV4), **WebDAV**, or **rclone** (70+ clouds) |
+- **Watch every camera smoothly on your living-room TV 24/7** — one clean grid for 2, 4, 9, or 16+ cameras, with a tiny 33 KB native Android TV app that stays cool and never lags.
+- **Check in from your phone anywhere** — install straight to your iPhone or Android Home Screen over HTTPS, pinch-to-zoom, pan/tilt, or trigger an all-camera siren — and use **0 B/s of internet upload** the moment you lock your phone.
+- **Turn cameras on/off & pick your own storage in `/admin`** — back up 24/7 footage (~90% smaller) to your own **NAS, Google Drive, OneDrive, AWS S3, Cloudflare R2, MinIO, Backblaze B2, WebDAV, or rclone** instead of paying $10–30/month forever.
+- **Zero bloat, zero vendor lock-in, zero npm dependencies** — MIT licensed and 100% yours.
+
+| What You Get | How It Works |
+| :--- | :--- |
+| **Any Camera, Any Brand (`go2rtc`)** | Mix RTSP, ONVIF, and Xiaomi cameras in one place — kept strictly local on `127.0.0.1` |
+| **Smooth N-Camera Grid (`server/grid-stream.mjs`)** | Automatically fits **any N cameras** (`1×1`, `2×2`, `3×2`, `3×3`, `4×4`, …) at a steady 20 fps — one flaky Wi-Fi camera never freezes the rest |
+| **Phone App &amp; `/admin` Panel (`server/lan-proxy.mjs`)** | Watch live, toggle cameras on/off, configure storage, and stay protected with 3-strike lockouts &amp; a 10s auto-cutoff when idle |
+| **Living-Room TV Monitor (`android-tv/`)** | 33 KB native Android TV app with hardware decoding, D-pad switching, 6-click siren, and a daily security HUD |
+| **Own Your Cloud Backups (`backup/backup-daemon.mjs`)** | Compresses 24/7 footage ~90% smaller (~1.5 GB/day for 4 cams) and uploads overnight to **Local/NAS, S3, Cloudflare R2, MinIO, WebDAV, or rclone** |
 
 ---
 
