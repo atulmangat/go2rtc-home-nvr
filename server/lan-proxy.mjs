@@ -19,6 +19,14 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { execFile } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
+import {
+  loadNvrConfig,
+  saveNvrConfig,
+  redactNvrConfig,
+  isCameraEnabledFor,
+  computeGridLayout,
+} from './nvr-config.mjs';
+import { createStorageBackend } from '../backup/storage-backends.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LISTEN_HOST = process.env.PROXY_HOST || '0.0.0.0';
@@ -961,6 +969,25 @@ const server = http.createServer(async (req, res) => {
     serveStaticMobile(req, res, 'icon.svg', 'image/svg+xml', 'public, max-age=86400');
     return;
   }
+  // Public Admin UI shell (contains ZERO camera names, streams, or secrets until logged in)
+  if (req.method === 'GET' && (pathname === '/admin' || pathname === '/admin/')) {
+    const adminFile = path.resolve(__dirname, 'admin', 'index.html');
+    fs.readFile(adminFile, (err, data) => {
+      if (err) {
+        sendJson(res, 404, { error: 'Admin UI not found' });
+        return;
+      }
+      res.writeHead(200, {
+        'Content-Type': 'text/html; charset=utf-8',
+        'Cache-Control': 'no-store',
+        'X-Frame-Options': 'DENY',
+        'X-Content-Type-Options': 'nosniff',
+        'Referrer-Policy': 'no-referrer',
+      });
+      res.end(data);
+    });
+    return;
+  }
 
   // Mobile PWA Login / Logout (multi-signal 3-strike 1-hour lockout, sets HttpOnly SameSite=Strict cookie)
   if (req.method === 'POST' && pathname === '/api/auth/logout') {
@@ -1072,6 +1099,104 @@ const server = http.createServer(async (req, res) => {
   // Daily unique WebView host stats for TV HUD
   if (req.method === 'GET' && pathname === '/api/web-stats') {
     sendJson(res, 200, getWebViewStatsSummary());
+    return;
+  }
+
+  // Authenticated Admin Control Panel APIs (camera on/off, N-camera grid layout, storage backends)
+  if (req.method === 'GET' && pathname === '/api/admin/state') {
+    const cfg = loadNvrConfig();
+    let rawStreams = {};
+    try {
+      rawStreams = await fetchUpstreamJson('/api/streams');
+    } catch {}
+    const cameras = Object.entries(rawStreams || {})
+      .filter(([name]) => name !== 'grid')
+      .map(([name, info]) => {
+        const entry = cfg.cameras[name] || { enabled: true, grid: true, record: true };
+        return {
+          name,
+          producers: Array.isArray(info?.producers) ? info.producers.length : 0,
+          consumers: Array.isArray(info?.consumers) ? info.consumers.length : 0,
+          enabled: entry.enabled !== false,
+          grid: entry.grid !== false,
+          record: entry.record !== false,
+        };
+      });
+    const activeGridCount = cameras.filter((c) => isCameraEnabledFor(cfg, c.name, 'grid')).length;
+    sendJson(res, 200, {
+      config: redactNvrConfig(cfg),
+      cameras,
+      gridLayout: computeGridLayout(Math.min(Math.max(1, activeGridCount), cfg.grid.maxCameras || 16), 1920, 1080),
+      backup: readBackupStatus(),
+      webStats: getWebViewStatsSummary(),
+    });
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/config') {
+    if (!isSameOriginHeader(req)) {
+      sendJson(res, 403, { error: 'Cross-origin request blocked' });
+      return;
+    }
+    try {
+      const chunks = [];
+      let total = 0;
+      for await (const chunk of req) {
+        total += chunk.length;
+        if (total > 32768) {
+          sendJson(res, 413, { error: 'Payload too large' });
+          return;
+        }
+        chunks.push(chunk);
+      }
+      const patch = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+      const saved = saveNvrConfig(patch);
+      sendJson(res, 200, { ok: true, config: redactNvrConfig(saved) });
+    } catch (err) {
+      sendJson(res, 400, { error: err.message || 'Invalid JSON body' });
+    }
+    return;
+  }
+
+  if (req.method === 'POST' && pathname === '/api/admin/storage/test') {
+    if (!isSameOriginHeader(req)) {
+      sendJson(res, 403, { error: 'Cross-origin request blocked' });
+      return;
+    }
+    try {
+      const chunks = [];
+      let total = 0;
+      for await (const chunk of req) {
+        total += chunk.length;
+        if (total > 16384) {
+          sendJson(res, 413, { error: 'Payload too large' });
+          return;
+        }
+        chunks.push(chunk);
+      }
+      const body = JSON.parse(Buffer.concat(chunks).toString('utf8') || '{}');
+      const current = loadNvrConfig();
+      const incoming = body?.storage || {};
+      const merged = {
+        ...current.storage,
+        ...incoming,
+        local: { ...current.storage.local, ...(incoming.local || {}) },
+        s3: { ...current.storage.s3, ...(incoming.s3 || {}) },
+        webdav: { ...current.storage.webdav, ...(incoming.webdav || {}) },
+        rclone: { ...current.storage.rclone, ...(incoming.rclone || {}) },
+      };
+      if (merged.s3.secretAccessKey === '********' || merged.s3.secretAccessKey === '') {
+        merged.s3.secretAccessKey = current.storage.s3.secretAccessKey;
+      }
+      if (merged.webdav.password === '********' || merged.webdav.password === '') {
+        merged.webdav.password = current.storage.webdav.password;
+      }
+      const backend = createStorageBackend(merged);
+      const result = await backend.testConnection();
+      sendJson(res, 200, result);
+    } catch (err) {
+      sendJson(res, 400, { ok: false, message: err.message || 'Storage test failed' });
+    }
     return;
   }
 

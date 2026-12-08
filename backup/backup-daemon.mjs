@@ -22,6 +22,8 @@ import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { loadNvrConfig, isCameraEnabledFor } from '../server/nvr-config.mjs';
+import { createStorageBackend } from './storage-backends.mjs';
 
 const execFileAsync = promisify(execFile);
 
@@ -826,7 +828,7 @@ async function refreshDriveDaySummary(force = false) {
   }
 }
 
-// Scheduled 2:00 AM uploader (throttled to <= 5 MB/s) + 30-day Drive pruning
+// Scheduled off-peak uploader (supports Local/NAS/Drive, S3/R2/MinIO/B2, WebDAV, rclone) + retention pruning
 let syncing = false;
 async function syncReadyToDrive() {
   if (syncing) return;
@@ -834,20 +836,33 @@ async function syncReadyToDrive() {
   try {
     await enforceLocalLimits();
 
-    const driveParent = path.dirname(DRIVE_DIR);
-    const drivePresent = fs.existsSync(driveParent);
-    state.driveAvailable = drivePresent;
-    state.uploadWindowActive = isWithinUploadWindow();
+    const cfg = loadNvrConfig();
+    const startH = Number.isFinite(cfg.backup.uploadStartHour) ? cfg.backup.uploadStartHour : UPLOAD_START_HOUR;
+    const endH = Number.isFinite(cfg.backup.uploadEndHour) ? cfg.backup.uploadEndHour : UPLOAD_END_HOUR;
+    const maxMBps = Number.isFinite(cfg.backup.maxUploadMBps) ? cfg.backup.maxUploadMBps : MAX_UPLOAD_MB_PER_SEC;
+    const retentionDays = Number.isFinite(cfg.backup.retentionDays) ? cfg.backup.retentionDays : RETENTION_DAYS;
+    const nowH = new Date().getHours();
+    const inWindow = startH === endH ? true : startH < endH ? nowH >= startH && nowH < endH : nowH >= startH || nowH < endH;
 
-    if (!state.uploadWindowActive) {
-      await refreshDriveDaySummary(false);
+    const backend = createStorageBackend(cfg.storage, (src, dst, mbps) =>
+      copyFileThrottled(src, dst, Math.max(1, Math.floor(mbps * 1024 * 1024)))
+    );
+    const storagePresent = backend.isAvailable();
+    state.storageType = backend.type;
+    state.driveDir = backend.label;
+    state.driveAvailable = storagePresent;
+    state.uploadSchedule = `${String(startH).padStart(2, '0')}:00-${String(endH).padStart(2, '0')}:00 local`;
+    state.uploadWindowActive = cfg.backup.enabled && inWindow;
+
+    if (!cfg.backup.enabled || !inWindow) {
+      if (backend.type === 'local') await refreshDriveDaySummary(false);
       writeStatus();
       return;
     }
 
-    if (!drivePresent) {
-      state.lastError = `Google Drive mount unavailable at ${driveParent} (holding compressed clips up to ${MAX_LOCAL_AGE_HOURS}h locally)`;
-      await refreshDriveDaySummary(false);
+    if (!storagePresent) {
+      state.lastError = `Storage backend (${backend.type}: ${backend.label}) unavailable (holding compressed clips up to ${MAX_LOCAL_AGE_HOURS}h locally)`;
+      if (backend.type === 'local') await refreshDriveDaySummary(false);
       writeStatus();
       return;
     }
@@ -858,14 +873,12 @@ async function syncReadyToDrive() {
     );
 
     for (const camDir of camDirs) {
-      if (!isWithinUploadWindow()) break;
       const fullCamDir = path.join(READY_DIR, camDir.name);
       const files = (await fsp.readdir(fullCamDir))
         .filter((f) => f.endsWith('.mp4') && !f.startsWith('.'))
         .sort();
 
       for (const file of files) {
-        if (!isWithinUploadWindow()) break;
         const srcPath = path.join(fullCamDir, file);
         const dateMatch = file.match(/^(\d{4}-\d{2}-\d{2})_/);
         const dateFolder = dateMatch ? dateMatch[1] : localDateParts().dateStr;
@@ -873,14 +886,20 @@ async function syncReadyToDrive() {
 
         let tmpDestPath = null;
         try {
-          const destDir = path.join(DRIVE_DIR, dateFolder, camDir.name);
-          await fsp.mkdir(destDir, { recursive: true });
-          const destPath = path.join(destDir, file);
-          tmpDestPath = path.join(destDir, `.uploading_${file}`);
-
-          const written = await copyFileThrottled(srcPath, tmpDestPath, MAX_UPLOAD_BYTES_PER_SEC);
-          await fsp.rename(tmpDestPath, destPath);
-          tmpDestPath = null;
+          let written = 0;
+          if (backend.type === 'local') {
+            const destDir = path.join(backend.label, dateFolder, camDir.name);
+            await fsp.mkdir(destDir, { recursive: true });
+            const destPath = path.join(destDir, file);
+            tmpDestPath = path.join(destDir, `.uploading_${file}`);
+            written = await copyFileThrottled(srcPath, tmpDestPath, Math.max(1, Math.floor(maxMBps * 1024 * 1024)));
+            await fsp.rename(tmpDestPath, destPath);
+            tmpDestPath = null;
+          } else {
+            const st = await fsp.stat(srcPath);
+            written = st.size;
+            await backend.uploadFile(srcPath, relLabel, maxMBps);
+          }
           await fsp.unlink(srcPath);
 
           uploadedAny = true;
@@ -891,7 +910,7 @@ async function syncReadyToDrive() {
           state.lastBackupFile = relLabel;
           state.lastError = null;
           console.log(
-            `[backup] Uploaded to Google Drive (<=${MAX_UPLOAD_MB_PER_SEC} MB/s): ${relLabel} (${(
+            `[backup] Uploaded to ${backend.type} (${backend.label}): ${relLabel} (${(
               written / (1024 * 1024)
             ).toFixed(2)} MB)`
           );
@@ -904,23 +923,23 @@ async function syncReadyToDrive() {
       }
     }
 
-    // Prune Google Drive date directories older than RETENTION_DAYS (30 days)
-    if (drivePresent && RETENTION_DAYS > 0 && fs.existsSync(DRIVE_DIR)) {
-      const cutoffMs = Date.now() - RETENTION_DAYS * 86400 * 1000;
-      const entries = await fsp.readdir(DRIVE_DIR, { withFileTypes: true });
+    // Prune local/mounted date directories older than retentionDays
+    if (backend.type === 'local' && storagePresent && retentionDays > 0 && fs.existsSync(backend.label)) {
+      const cutoffMs = Date.now() - retentionDays * 86400 * 1000;
+      const entries = await fsp.readdir(backend.label, { withFileTypes: true });
       for (const entry of entries) {
         if (!entry.isDirectory()) continue;
         if (!/^\d{4}-\d{2}-\d{2}$/.test(entry.name)) continue;
         const entryMs = Date.parse(`${entry.name}T23:59:59Z`);
         if (!Number.isNaN(entryMs) && entryMs < cutoffMs) {
-          await fsp.rm(path.join(DRIVE_DIR, entry.name), { recursive: true, force: true });
-          console.log(`[backup] Pruned expired Google Drive folder: ${entry.name}`);
+          await fsp.rm(path.join(backend.label, entry.name), { recursive: true, force: true });
+          console.log(`[backup] Pruned expired backup folder: ${entry.name}`);
         }
       }
     }
 
     await enforceLocalLimits();
-    await refreshDriveDaySummary(uploadedAny);
+    if (backend.type === 'local') await refreshDriveDaySummary(uploadedAny);
     writeStatus();
   } catch (err) {
     state.lastError = err.message;
@@ -932,28 +951,58 @@ async function syncReadyToDrive() {
 }
 
 async function main() {
+  const initCfg = loadNvrConfig();
   console.log(
-    `[backup] Starting go2rtc Home NVR backup daemon (segment=${SEGMENT_SECONDS}s, compress=${COMPRESS_ENABLED ? 'RTX-hevc_nvenc' : 'off'}, uploadWindow=${state.uploadSchedule}, maxRate=${MAX_UPLOAD_MB_PER_SEC}MB/s, localRetention=${MAX_LOCAL_AGE_HOURS}h, driveRetention=${RETENTION_DAYS}d, dest=${DRIVE_DIR})`
+    `[backup] Starting go2rtc Home NVR backup daemon (segment=${SEGMENT_SECONDS}s, storage=${initCfg.storage.type}, compress=${initCfg.backup.compressEnabled ? 'hevc_nvenc/libx265' : 'off'}, uploadWindow=${state.uploadSchedule})`
   );
 
-  let cameras = [];
-  while (cameras.length === 0) {
+  const activeRecorders = new Map(); // camName -> CameraRecorder
+
+  async function reconcileRecorders() {
+    const cfg = loadNvrConfig();
+    let discovered = [];
     try {
-      cameras = await fetchCameraList();
-      if (cameras.length === 0) throw new Error('No cameras returned by go2rtc');
-    } catch (err) {
-      console.warn(`[backup] Waiting for go2rtc (${err.message})...`);
-      await new Promise((r) => setTimeout(r, 3000));
+      discovered = await fetchCameraList();
+    } catch {
+      return;
+    }
+    const desired = new Set(
+      cfg.backup.enabled ? discovered.filter((name) => isCameraEnabledFor(cfg, name, 'record')) : []
+    );
+
+    // Stop recorders for disabled or removed cameras
+    for (const [name, rec] of activeRecorders.entries()) {
+      if (!desired.has(name)) {
+        console.log(`[backup] Stopping recorder (disabled via config): ${name}`);
+        rec.stop();
+        activeRecorders.delete(name);
+      }
+    }
+    // Start recorders for newly enabled or added cameras (supports any N cameras!)
+    for (const name of desired) {
+      if (!activeRecorders.has(name)) {
+        const rec = new CameraRecorder(name);
+        activeRecorders.set(name, rec);
+        rec.start();
+      }
     }
   }
 
-  const recorders = cameras.map((name) => new CameraRecorder(name));
-  recorders.forEach((r) => r.start());
+  while (activeRecorders.size === 0) {
+    await reconcileRecorders();
+    const cfg = loadNvrConfig();
+    if (!cfg.backup.enabled) break;
+    if (activeRecorders.size === 0) {
+      console.warn('[backup] Waiting for go2rtc cameras...');
+      await new Promise((r) => setTimeout(r, 3000));
+    }
+  }
 
   await compressStagingQueue();
   await syncReadyToDrive();
 
   const sweepTimer = setInterval(() => {
+    reconcileRecorders().catch(() => {});
     compressStagingQueue().catch(() => {});
     syncReadyToDrive().catch(() => {});
   }, SYNC_INTERVAL_SECONDS * 1000);
@@ -961,7 +1010,7 @@ async function main() {
   const shutdown = async () => {
     console.log('[backup] Shutting down, finalizing active segments...');
     clearInterval(sweepTimer);
-    recorders.forEach((r) => r.stop());
+    for (const rec of activeRecorders.values()) rec.stop();
     await enforceLocalLimits();
     state.active = false;
     writeStatus();

@@ -38,10 +38,10 @@ Off-the-shelf camera apps lock your footage behind cloud subscriptions, stutter 
 | Component | What It Does | Highlights |
 | :--- | :--- | :--- |
 | **Loopback `go2rtc`** | Connects to RTSP, ONVIF, Xiaomi (`xiaomi://`) and other go2rtc-supported cameras | Bound strictly to `127.0.0.1` — never exposed directly |
-| **NVENC 2×2 Grid (`server/grid-stream.mjs`)** | Composites 4 cameras into a rock-solid 1080p @ 20 fps HEVC stream | Monotonic YUV420p frame ring, auto-recycles wedged cameras, optional YOLO11s overlay |
-| **Hardened Proxy & Mobile PWA (`server/lan-proxy.mjs`)** | Single authenticated gateway for LAN + Cloudflare Tunnel remote viewing | 3-strike 1-hour ban, timing-safe auth, `HttpOnly; SameSite=Strict`, CSWSH protection, 10s heartbeat reaper, 1×–5× pinch-zoom, serialized PTZ |
-| **Native Android TV App (`android-tv/`)** | 24/7 living-room monitor with zero-copy MediaCodec HEVC decoding | ~33 KB APK, D-pad 2×2 / solo toggle, 6-click all-camera siren beacon, live daily Web Viewer & invalid-login HUD |
-| **GPU Cloud Backup (`backup/backup-daemon.mjs`)** | Continuous segmented recording + off-peak cloud compression | 720p @ 5 fps HEVC CQ 38 + 16k AAC (~90%+ smaller: ~1.5 GB/day for 4 cams), scheduled upload window, automatic retention pruning |
+| **Dynamic N-Camera Grid (`server/grid-stream.mjs`)** | Composites **any N cameras** (`1×1`, `2×2`, `3×2`, `3×3`, `4×4`, …) into 1080p @ 20 fps HEVC/H.264 | Monotonic YUV420p frame ring, auto-recycles wedged cameras, live on/off reload, optional YOLO11s overlay |
+| **Hardened Proxy, Mobile PWA & Admin UI (`server/lan-proxy.mjs`)** | Single authenticated gateway for `/mobile` + `/admin` control panel | Per-camera on/off, storage config UI, 3-strike 1h ban, timing-safe auth, `HttpOnly; SameSite=Strict`, CSWSH protection, 10s heartbeat reaper |
+| **Native Android TV App (`android-tv/`)** | 24/7 living-room monitor with zero-copy MediaCodec HEVC decoding | ~33 KB APK, D-pad grid / solo toggle, 6-click all-camera siren beacon, live daily Web Viewer & invalid-login HUD |
+| **Pluggable Cloud Backup (`backup/backup-daemon.mjs`)** | Continuous segmented recording + off-peak GPU/CPU compression (~90% smaller) | Uploads to **Local/NAS/Google Drive**, **S3-compatible** (AWS S3, Cloudflare R2, MinIO, Backblaze B2, Wasabi — native SigV4), **WebDAV**, or **rclone** (70+ clouds) |
 
 ---
 
@@ -204,7 +204,9 @@ Contributions and PRs are very welcome! Check [Issues](https://github.com/atulma
 - [ ] **Intel QuickSync (QSV) & VAAPI** encoder presets in `server/grid-stream.mjs`
 - [ ] **Linux `systemd` service templates** alongside `scripts/start-linux.sh`
 - [ ] **Home Assistant MQTT / webhook sensors** (camera online status, daily web viewer count, invalid login alerts)
-- [ ] **Configurable 3×3 / 6-camera grid layouts** for larger camera setups
+- [x] **Dynamic N-camera grid layouts** (`1×1`, `2×2`, `3×2`, `3×3`, `4×4`, … up to 64 cameras)
+- [x] **Admin Control Panel (`/admin`)** for per-camera on/off and storage backend settings
+- [x] **Pluggable S3 (AWS/R2/MinIO/B2), WebDAV & rclone cloud backups** (zero npm dependencies)
 
 ---
 

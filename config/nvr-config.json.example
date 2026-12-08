@@ -1,0 +1,46 @@
+{
+  "version": 1,
+  "grid": {
+    "enabled": true,
+    "maxCameras": 16,
+    "encoder": "hevc_nvenc",
+    "fps": 20
+  },
+  "backup": {
+    "enabled": true,
+    "compressEnabled": true,
+    "uploadStartHour": 2,
+    "uploadEndHour": 8,
+    "retentionDays": 30,
+    "maxUploadMBps": 5
+  },
+  "storage": {
+    "type": "local",
+    "local": {
+      "dir": ""
+    },
+    "s3": {
+      "endpoint": "https://s3.amazonaws.com",
+      "region": "us-east-1",
+      "bucket": "my-nvr-backups",
+      "prefix": "nvr-backups",
+      "accessKeyId": "YOUR_ACCESS_KEY_ID",
+      "secretAccessKey": "YOUR_SECRET_ACCESS_KEY",
+      "forcePathStyle": false
+    },
+    "webdav": {
+      "url": "https://nextcloud.example.com/remote.php/dav/files/user",
+      "username": "user",
+      "password": "app-password",
+      "prefix": "nvr-backups"
+    },
+    "rclone": {
+      "remote": "gdrive:CameraBackups",
+      "bin": "rclone"
+    }
+  },
+  "cameras": {
+    "Front Door": { "enabled": true, "grid": true, "record": true },
+    "Backyard": { "enabled": true, "grid": true, "record": true }
+  }
+}

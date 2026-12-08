@@ -14,7 +14,7 @@
     "node": ">=20.0.0"
   },
   "scripts": {
-    "check": "node --check server/lan-proxy.mjs && node --check server/grid-stream.mjs && node --check server/yolo-overlay.mjs && node --check backup/backup-daemon.mjs",
+    "check": "node --check server/lan-proxy.mjs && node --check server/grid-stream.mjs && node --check server/yolo-overlay.mjs && node --check server/nvr-config.mjs && node --check backup/backup-daemon.mjs && node --check backup/storage-backends.mjs",
     "start:proxy": "node server/lan-proxy.mjs",
     "start:grid": "node server/grid-stream.mjs",
     "start:backup": "node backup/backup-daemon.mjs"

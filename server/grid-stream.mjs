@@ -24,6 +24,7 @@ import os from 'node:os';
 import { performance } from 'node:perf_hooks';
 import { spawn, execFile, execFileSync } from 'node:child_process';
 import { YoloOverlayController } from './yolo-overlay.mjs';
+import { loadNvrConfig, isCameraEnabledFor, computeGridLayout } from './nvr-config.mjs';
 
 const GO2RTC_HOST = process.env.GO2RTC_HOST || '127.0.0.1';
 const GO2RTC_HTTP_PORT = Number(process.env.GO2RTC_PORT || 1984);
@@ -39,24 +40,18 @@ const ROOT_DIR = path.resolve(
 const LOG_FILE = path.join(ROOT_DIR, 'logs', 'grid.log');
 const PID_FILE = path.join(ROOT_DIR, 'server', 'grid.pid');
 
-const TILE_W = 960;
-const TILE_H = 540;
-const GRID_W = TILE_W * 2; // 1920
-const GRID_H = TILE_H * 2; // 1080
-const TARGET_FPS = 20;
+const GRID_W = Number(process.env.GRID_W || 1920);
+const GRID_H = Number(process.env.GRID_H || 1080);
+const TARGET_FPS = Number(process.env.GRID_FPS || 20);
 const TICK_MS = Math.round(1000 / TARGET_FPS); // 50ms
-
-const TILE_Y_LEN = TILE_W * TILE_H;
-const TILE_UV_W = TILE_W / 2;
-const TILE_UV_H = TILE_H / 2;
-const TILE_U_LEN = TILE_UV_W * TILE_UV_H;
-const TILE_FRAME_BYTES = TILE_Y_LEN + TILE_U_LEN * 2; // 777,600 bytes
 
 const GRID_Y_LEN = GRID_W * GRID_H;
 const GRID_UV_W = GRID_W / 2;
 const GRID_UV_H = GRID_H / 2;
 const GRID_U_LEN = GRID_UV_W * GRID_UV_H;
 const GRID_FRAME_BYTES = GRID_Y_LEN + GRID_U_LEN * 2; // 3,110,400 bytes
+
+let activeLayout = computeGridLayout(4, GRID_W, GRID_H);
 
 const ENCODER_STALL_MS = 6000;
 const ENCODER_STARTUP_MS = 10000;
@@ -128,17 +123,26 @@ function forceKillProc(proc, sync = false) {
   }
 }
 
-function makePlaceholderTile() {
-  const buf = Buffer.allocUnsafe(TILE_FRAME_BYTES);
-  buf.fill(24, 0, TILE_Y_LEN); // dark slate Y
-  buf.fill(136, TILE_Y_LEN, TILE_Y_LEN + TILE_U_LEN); // U
-  buf.fill(122, TILE_Y_LEN + TILE_U_LEN, TILE_FRAME_BYTES); // V
+function makePlaceholderTile(tileW, tileH) {
+  const yLen = tileW * tileH;
+  const uLen = (tileW / 2) * (tileH / 2);
+  const total = yLen + uLen * 2;
+  const buf = Buffer.allocUnsafe(total);
+  buf.fill(24, 0, yLen); // dark slate Y
+  buf.fill(136, yLen, yLen + uLen); // U
+  buf.fill(122, yLen + uLen, total); // V
   return buf;
 }
-const PLACEHOLDER_TILE = makePlaceholderTile();
+
+function clearCanvas(dst) {
+  dst.fill(16, 0, GRID_Y_LEN);
+  dst.fill(128, GRID_Y_LEN, GRID_FRAME_BYTES);
+}
 
 function fetchCameraNames() {
   return new Promise((resolve) => {
+    const cfg = loadNvrConfig();
+    const maxCams = cfg.grid.maxCameras || 16;
     const req = http.get(
       { host: GO2RTC_HOST, port: GO2RTC_HTTP_PORT, path: '/api/streams', timeout: 2500 },
       (res) => {
@@ -147,10 +151,15 @@ function fetchCameraNames() {
         res.on('end', () => {
           try {
             const map = JSON.parse(Buffer.concat(chunks).toString('utf8'));
-            const names = Object.keys(map).filter((k) => k !== 'grid');
-            resolve(names.length > 0 ? names.slice(0, 4) : DEFAULT_CAMERAS);
+            const all = Object.keys(map).filter((k) => k !== 'grid');
+            const filtered = all.filter((k) => isCameraEnabledFor(cfg, k, 'grid'));
+            if (all.length > 0) {
+              resolve(filtered.slice(0, maxCams));
+            } else {
+              resolve(DEFAULT_CAMERAS.filter((k) => isCameraEnabledFor(cfg, k, 'grid')).slice(0, maxCams));
+            }
           } catch {
-            resolve(DEFAULT_CAMERAS);
+            resolve(DEFAULT_CAMERAS.slice(0, maxCams));
           }
         });
       }
@@ -173,12 +182,18 @@ let encLastFrame = -1;
 let encLastAdvanceMs = Date.now();
 let encStartedMs = Date.now();
 
-// Independent per-camera RTSP -> 960x540 YUV420p decoder worker
+// Independent per-camera RTSP -> tileW x tileH YUV420p decoder worker
 class CameraDecoderWorker {
-  constructor(slot, name) {
+  constructor(slot, name, tileW, tileH) {
     this.slot = slot;
     this.name = name;
-    this.latestFrame = Buffer.from(PLACEHOLDER_TILE);
+    this.tileW = tileW;
+    this.tileH = tileH;
+    this.tileYLen = tileW * tileH;
+    this.tileULen = (tileW / 2) * (tileH / 2);
+    this.tileFrameBytes = this.tileYLen + this.tileULen * 2;
+    this.placeholder = makePlaceholderTile(tileW, tileH);
+    this.latestFrame = Buffer.from(this.placeholder);
     this.lastFrameAt = 0;
     this.lastGoodFrameAt = 0;
     this.dimmed = true;
@@ -186,17 +201,17 @@ class CameraDecoderWorker {
     this.restartTimer = null;
     this.watchdog = null;
     this.backoffMs = 1000;
+    this.stopped = false;
   }
 
   start() {
-    if (shuttingDown) return;
+    if (shuttingDown || this.stopped) return;
     this.spawnDecoder();
     this.watchdog = setInterval(() => {
-      if (shuttingDown) return;
+      if (shuttingDown || this.stopped) return;
       const now = Date.now();
-      // Dim stale tile if no real frame has arrived for >12s (even across retries!)
       if (this.lastGoodFrameAt > 0 && now - this.lastGoodFrameAt > CAMERA_OFFLINE_DIM_MS && !this.dimmed) {
-        this.latestFrame = Buffer.from(PLACEHOLDER_TILE);
+        this.latestFrame = Buffer.from(this.placeholder);
         this.dimmed = true;
       }
       if (!this.proc) return;
@@ -215,6 +230,7 @@ class CameraDecoderWorker {
   }
 
   stop(sync = false) {
+    this.stopped = true;
     if (this.watchdog) clearInterval(this.watchdog);
     if (this.restartTimer) clearTimeout(this.restartTimer);
     if (this.proc) {
@@ -224,9 +240,8 @@ class CameraDecoderWorker {
   }
 
   scheduleRestart() {
-    if (shuttingDown || this.restartTimer) return;
+    if (shuttingDown || this.stopped || this.restartTimer) return;
     const delay = this.backoffMs;
-    // Cap local 127.0.0.1 RTSP retry delay at 2s so cameras recover immediately after Wi-Fi blips
     this.backoffMs = Math.min(this.backoffMs + 500, 2000);
     this.restartTimer = setTimeout(() => {
       this.restartTimer = null;
@@ -235,7 +250,7 @@ class CameraDecoderWorker {
   }
 
   spawnDecoder() {
-    if (shuttingDown) return;
+    if (shuttingDown || this.stopped) return;
     if (this.proc) {
       forceKillProc(this.proc);
       this.proc = null;
@@ -257,7 +272,7 @@ class CameraDecoderWorker {
       '-analyzeduration', '3000000',
       '-i', rtspUrl,
       '-an',
-      '-vf', `scale=${TILE_W}:${TILE_H}:flags=bicubic:force_original_aspect_ratio=decrease,pad=${TILE_W}:${TILE_H}:(ow-iw)/2:(oh-ih)/2:color=0x0f172a`,
+      '-vf', `scale=${this.tileW}:${this.tileH}:flags=bicubic:force_original_aspect_ratio=decrease,pad=${this.tileW}:${this.tileH}:(ow-iw)/2:(oh-ih)/2:color=0x0f172a`,
       '-fps_mode', 'passthrough',
       '-pix_fmt', 'yuv420p',
       '-f', 'rawvideo',
@@ -272,22 +287,21 @@ class CameraDecoderWorker {
       if (proc.pid) os.setPriority(proc.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL);
     } catch {}
 
-    // Fast zero-lag frame ring: collect into reusable scratch buffer, always keep ONLY the newest complete frame
-    const accum = Buffer.allocUnsafe(TILE_FRAME_BYTES);
+    const frameBytes = this.tileFrameBytes;
+    const accum = Buffer.allocUnsafe(frameBytes);
     let fill = 0;
     let frameCount = 0;
 
     proc.stdout.on('data', (chunk) => {
       let off = 0;
       while (off < chunk.length) {
-        const need = TILE_FRAME_BYTES - fill;
+        const need = frameBytes - fill;
         const take = Math.min(need, chunk.length - off);
         chunk.copy(accum, fill, off, off + take);
         fill += take;
         off += take;
-        if (fill === TILE_FRAME_BYTES) {
-          // Overwrite latestFrame with newest decoded frame (older unread frames are instantly discarded)
-          accum.copy(this.latestFrame, 0, 0, TILE_FRAME_BYTES);
+        if (fill === frameBytes) {
+          accum.copy(this.latestFrame, 0, 0, frameBytes);
           fill = 0;
           frameCount++;
           this.lastFrameAt = Date.now();
@@ -295,7 +309,7 @@ class CameraDecoderWorker {
           this.dimmed = false;
           if (frameCount === 1) {
             this.backoffMs = 1000;
-            log(`[grid] Camera "${this.name}" live (slot ${this.slot})`);
+            log(`[grid] Camera "${this.name}" live (slot ${this.slot}, ${this.tileW}x${this.tileH})`);
           }
         }
       }
@@ -304,9 +318,8 @@ class CameraDecoderWorker {
     proc.on('exit', () => {
       if (this.proc === proc) {
         this.proc = null;
-        // Keep last good frame visible during brief reconnects; only dim if genuinely offline >20s
         if (this.lastFrameAt > 0 && Date.now() - this.lastFrameAt > CAMERA_OFFLINE_DIM_MS) {
-          this.latestFrame = Buffer.from(PLACEHOLDER_TILE);
+          this.latestFrame = Buffer.from(this.placeholder);
           this.dimmed = true;
         }
         this.scheduleRestart();
@@ -328,32 +341,39 @@ let canvasIdx = 0;
 let encInFlight = 0;
 const GRID_U_OFF = GRID_Y_LEN;
 const GRID_V_OFF = GRID_Y_LEN + GRID_U_LEN;
-const TILE_U_OFF = TILE_Y_LEN;
-const TILE_V_OFF = TILE_Y_LEN + TILE_U_LEN;
 
-function blitTile(dst, slot, tileBuf) {
-  const col = slot & 1;
-  const row = slot >> 1;
+function blitTile(dst, slot, tileBuf, layout) {
+  const { cols, tileW, tileH, offsetX, offsetY } = layout;
+  const col = slot % cols;
+  const row = Math.floor(slot / cols);
+  const tileYLen = tileW * tileH;
+  const tileUvW = tileW / 2;
+  const tileUvH = tileH / 2;
+  const tileULen = tileUvW * tileUvH;
+  const tileUOff = tileYLen;
+  const tileVOff = tileYLen + tileULen;
 
-  // Y plane (960x540 -> 1920x1080)
-  const dstYBase = row * TILE_H * GRID_W + col * TILE_W;
-  for (let y = 0; y < TILE_H; y++) {
-    const srcOff = y * TILE_W;
-    tileBuf.copy(dst, dstYBase + y * GRID_W, srcOff, srcOff + TILE_W);
+  // Y plane
+  const dstYBase = (offsetY + row * tileH) * GRID_W + (offsetX + col * tileW);
+  for (let y = 0; y < tileH; y++) {
+    const srcOff = y * tileW;
+    tileBuf.copy(dst, dstYBase + y * GRID_W, srcOff, srcOff + tileW);
   }
 
-  // U plane (480x270 -> 960x540)
-  const dstUBase = GRID_U_OFF + row * TILE_UV_H * GRID_UV_W + col * TILE_UV_W;
-  for (let y = 0; y < TILE_UV_H; y++) {
-    const srcOff = TILE_U_OFF + y * TILE_UV_W;
-    tileBuf.copy(dst, dstUBase + y * GRID_UV_W, srcOff, srcOff + TILE_UV_W);
+  // U plane
+  const uvOffX = offsetX / 2;
+  const uvOffY = offsetY / 2;
+  const dstUBase = GRID_U_OFF + (uvOffY + row * tileUvH) * GRID_UV_W + (uvOffX + col * tileUvW);
+  for (let y = 0; y < tileUvH; y++) {
+    const srcOff = tileUOff + y * tileUvW;
+    tileBuf.copy(dst, dstUBase + y * GRID_UV_W, srcOff, srcOff + tileUvW);
   }
 
-  // V plane (480x270 -> 960x540)
-  const dstVBase = GRID_V_OFF + row * TILE_UV_H * GRID_UV_W + col * TILE_UV_W;
-  for (let y = 0; y < TILE_UV_H; y++) {
-    const srcOff = TILE_V_OFF + y * TILE_UV_W;
-    tileBuf.copy(dst, dstVBase + y * GRID_UV_W, srcOff, srcOff + TILE_UV_W);
+  // V plane
+  const dstVBase = GRID_V_OFF + (uvOffY + row * tileUvH) * GRID_UV_W + (uvOffX + col * tileUvW);
+  for (let y = 0; y < tileUvH; y++) {
+    const srcOff = tileVOff + y * tileUvW;
+    tileBuf.copy(dst, dstVBase + y * GRID_UV_W, srcOff, srcOff + tileUvW);
   }
 }
 
@@ -527,28 +547,51 @@ async function waitForGo2rtc() {
   }
 }
 
-async function main() {
-  log(`[grid] Starting zero-drift Latest-Frame RTX 3060 grid publisher (PID ${process.pid})`);
-  await waitForGo2rtc();
+let activeCameraKey = '';
 
-  const names = await fetchCameraNames();
-  log(`[grid] Starting 4 independent camera decoders: [${names.join(', ')}]`);
-  for (let i = 0; i < 4; i++) {
-    const w = new CameraDecoderWorker(i, names[i] || `slot${i}`);
+async function reconcileGridWorkers() {
+  if (shuttingDown) return;
+  const cfg = loadNvrConfig();
+  const names = cfg.grid.enabled ? await fetchCameraNames() : [];
+  const nextKey = names.join('\x00');
+  if (nextKey === activeCameraKey && workers.length === names.length) return;
+
+  activeCameraKey = nextKey;
+  const nextLayout = computeGridLayout(Math.max(1, names.length), GRID_W, GRID_H);
+  log(
+    `[grid] Applying dynamic ${nextLayout.cols}x${nextLayout.rows} layout (${nextLayout.tileW}x${nextLayout.tileH}/tile) for ${names.length} camera(s): [${names.join(', ')}]`
+  );
+
+  for (const w of workers) w.stop(false);
+  workers.length = 0;
+  activeLayout = nextLayout;
+
+  for (let i = 0; i < names.length; i++) {
+    const w = new CameraDecoderWorker(i, names[i], nextLayout.tileW, nextLayout.tileH);
     workers.push(w);
-    if (names[i]) w.start();
+    w.start();
   }
+}
+
+async function main() {
+  log(`[grid] Starting dynamic N-camera zero-drift grid publisher (PID ${process.pid})`);
+  await waitForGo2rtc();
+  await reconcileGridWorkers();
 
   spawnEncoder();
   yolo.start();
 
-  // Exact drift-compensated 20.000 fps compositor ticker (eliminates Windows 15.6ms setInterval 16.3fps underrun!)
-  const FRAME_MS = 1000 / TARGET_FPS; // 50.000ms
+  // Live config / camera reconciliation every 5s (enabling/disabling cameras in /admin takes effect smoothly)
+  setInterval(() => {
+    reconcileGridWorkers().catch(() => {});
+  }, 5000);
+
+  // Exact drift-compensated 20.000 fps compositor ticker
+  const FRAME_MS = 1000 / TARGET_FPS;
   let nextDeadline = performance.now() + FRAME_MS;
   function compositorTick() {
     if (shuttingDown) return;
     const now = performance.now();
-    // If paused/slept >250ms, re-anchor cleanly instead of bursting stale frames
     if (now - nextDeadline > 250) {
       nextDeadline = now;
     }
@@ -556,8 +599,9 @@ async function main() {
     if (encProc && encReady && encInFlight < CANVAS_RING_SIZE) {
       const dst = canvases[canvasIdx];
       canvasIdx = (canvasIdx + 1) % CANVAS_RING_SIZE;
-      for (let i = 0; i < 4; i++) {
-        blitTile(dst, i, workers[i].latestFrame);
+      clearCanvas(dst);
+      for (let i = 0; i < workers.length; i++) {
+        blitTile(dst, i, workers[i].latestFrame, activeLayout);
       }
       // Feature-flagged YOLO hook: strictly non-blocking (0ms added stream latency!)
       yolo.submitFrame(dst);

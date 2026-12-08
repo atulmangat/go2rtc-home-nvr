@@ -5,6 +5,9 @@ All notable changes to **go2rtc Home NVR** are documented in this file.
 ## [Unreleased]
 
 ### Added
+- **Dynamic N-Camera Grid (`server/grid-stream.mjs`):** Automatically computes optimal `cols × rows` layouts (`1×1`, `2×1`, `2×2`, `3×2`, `3×3`, `4×3`, `4×4`, …) for any number of cameras with live enable/disable reconciliation.
+- **Hardened Admin Control Panel (`/admin`):** Authenticated web UI + `/api/admin/*` routes to toggle individual cameras on/off for the grid and recording, tune upload windows/retention, and configure & test storage backends (with automatic secret masking).
+- **Zero-Dependency Pluggable Storage (`backup/storage-backends.mjs`):** Upload compressed clips to **Local/NAS/Google Drive**, **S3-compatible** object storage (AWS S3, Cloudflare R2, MinIO, Backblaze B2, Wasabi via native AWS SigV4 in `node:crypto`), **WebDAV** (Nextcloud/Synology), or **rclone** (70+ cloud providers).
 - **Docker & Linux support:** Added `Dockerfile`, `docker-compose.yml` (loopback-isolated `go2rtc` + `proxy` + `grid` + `backup`), and `scripts/start-linux.sh`.
 - **Configurable grid encoder (`GRID_ENCODER`):** Supports `hevc_nvenc` (default for NVIDIA GPUs) as well as CPU `libx264` / `libx265` for Linux, macOS, and ARM/Raspberry Pi hosts.
 - **GitHub Actions CI & Community Health:** Automated syntax, `docker-compose.yml`, and secret-leak checks on every push/PR, plus structured Bug, Feature, and Camera Compatibility issue templates.

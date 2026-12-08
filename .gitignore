@@ -6,6 +6,8 @@ go2rtc/go2rtc.yaml
 go2rtc/go2rtc.exe
 go2rtc/go2rtc
 server/api-key.txt
+server/nvr-config.json
+server/nvr-config.json.tmp
 server/auth-bans.json
 server/webview-stats.json
 server/grid-features.json

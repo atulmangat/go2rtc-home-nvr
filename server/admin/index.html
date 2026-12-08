@@ -1,0 +1,513 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>go2rtc Home NVR — Admin Control Panel</title>
+  <style>
+    :root {
+      --bg: #060911;
+      --surface: #0d1424;
+      --surface-2: #131e36;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #34d399;
+      --danger: #f87171;
+      --warn: #fbbf24;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at 15% 0%, rgba(52, 211, 153, 0.12), transparent 45%), var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      line-height: 1.5;
+      padding: 24px 16px 64px;
+    }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    header {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 12px; margin-bottom: 24px; padding-bottom: 16px; border-bottom: 1px solid var(--border);
+    }
+    h1 { font-size: 1.45rem; font-weight: 800; display: flex; align-items: center; gap: 10px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 10px var(--accent); }
+    .nav { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      display: inline-flex; align-items: center; gap: 6px; padding: 9px 15px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--surface-2); color: var(--text);
+      font-weight: 600; font-size: 0.88rem; cursor: pointer; text-decoration: none;
+    }
+    .btn:hover { border-color: rgba(255, 255, 255, 0.28); }
+    .btn.primary { background: var(--accent); color: #052e16; border-color: transparent; font-weight: 700; }
+    .btn.primary:hover { opacity: 0.92; }
+    .btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border); border-radius: 16px;
+      padding: 20px; margin-bottom: 18px;
+    }
+    .card-hdr {
+      display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between;
+      gap: 10px; margin-bottom: 14px;
+    }
+    h2 { font-size: 1.08rem; font-weight: 700; }
+    .sub { font-size: 0.85rem; color: var(--muted); }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+      font-size: 0.78rem; font-weight: 700; background: rgba(52, 211, 153, 0.14); color: var(--accent);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+    }
+    .pill.off { background: rgba(248, 113, 113, 0.14); color: var(--danger); border-color: rgba(248, 113, 113, 0.35); }
+    .pill.warn { background: rgba(251, 191, 36, 0.14); color: var(--warn); border-color: rgba(251, 191, 36, 0.35); }
+
+    /* Camera Table */
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 11px 10px; border-bottom: 1px solid var(--border); text-align: left; }
+    th { color: var(--muted); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.05em; }
+    tr:last-child td { border-bottom: none; }
+
+    /* Toggle switch */
+    .sw { position: relative; display: inline-block; width: 42px; height: 24px; }
+    .sw input { opacity: 0; width: 0; height: 0; }
+    .slider {
+      position: absolute; inset: 0; background: #1e293b; border-radius: 999px;
+      border: 1px solid var(--border); transition: 0.18s; cursor: pointer;
+    }
+    .slider::before {
+      content: ""; position: absolute; height: 18px; width: 18px; left: 2px; top: 2px;
+      background: #cbd5e1; border-radius: 50%; transition: 0.18s;
+    }
+    .sw input:checked + .slider { background: rgba(52, 211, 153, 0.25); border-color: var(--accent); }
+    .sw input:checked + .slider::before { transform: translateX(18px); background: var(--accent); }
+
+    /* Forms */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; }
+    label.field { display: flex; flex-direction: column; gap: 6px; font-size: 0.84rem; color: var(--muted); }
+    input[type="text"], input[type="password"], input[type="number"], select {
+      background: #080e1b; border: 1px solid var(--border); color: var(--text);
+      padding: 10px 12px; border-radius: 10px; font-size: 0.92rem; width: 100%;
+    }
+    input:focus, select:focus { outline: none; border-color: var(--accent); }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; }
+    .toast {
+      position: fixed; bottom: 20px; right: 20px; padding: 12px 18px; border-radius: 12px;
+      background: #0f172a; border: 1px solid var(--accent); color: var(--text);
+      font-weight: 600; font-size: 0.9rem; box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6);
+      display: none; z-index: 50;
+    }
+    .toast.err { border-color: var(--danger); color: #fecaca; }
+    .hidden { display: none !important; }
+    .login-box { max-width: 400px; margin: 72px auto; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <!-- Login Screen (shown only if not authenticated) -->
+    <div id="loginView" class="card login-box hidden">
+      <h1 style="margin-bottom:8px;"><span class="dot"></span> Admin Sign In</h1>
+      <p class="sub" style="margin-bottom:16px;">Enter your NVR API key (from <code>server/api-key.txt</code>).</p>
+      <label class="field" style="margin-bottom:14px;">
+        API Key
+        <input id="loginKey" type="password" autocomplete="current-password" placeholder="Paste API key..." />
+      </label>
+      <button id="loginBtn" class="btn primary" style="width:100%;justify-content:center;">Unlock Admin Panel</button>
+      <p id="loginErr" class="sub" style="color:var(--danger);margin-top:10px;"></p>
+    </div>
+
+    <!-- Main Admin Panel -->
+    <div id="appView" class="hidden">
+      <header>
+        <h1><span class="dot"></span> go2rtc Home NVR — Admin</h1>
+        <div class="nav">
+          <a class="btn" href="/mobile">Live View</a>
+          <button id="refreshBtn" class="btn">Refresh</button>
+          <button id="saveBtn" class="btn primary">Save Changes</button>
+        </div>
+      </header>
+
+      <!-- Cameras (N-camera on/off) -->
+      <section class="card">
+        <div class="card-hdr">
+          <div>
+            <h2>Cameras (Supports Any N Cameras)</h2>
+            <p class="sub">Toggle cameras on/off for the live composite grid and continuous cloud backup.</p>
+          </div>
+          <span id="layoutBadge" class="pill">Grid: —</span>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Camera Stream</th>
+                <th>Status</th>
+                <th>Master On/Off</th>
+                <th>Show in Grid</th>
+                <th>Record / Backup</th>
+              </tr>
+            </thead>
+            <tbody id="camRows"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Grid & Backup Global Controls -->
+      <section class="card">
+        <div class="card-hdr">
+          <div>
+            <h2>Grid &amp; Recording Settings</h2>
+            <p class="sub">Changes apply automatically within 5–30 seconds without dropping active streams.</p>
+          </div>
+          <span id="backupBadge" class="pill">Backup: —</span>
+        </div>
+        <div class="grid-2">
+          <label class="field">
+            Grid Publisher Enabled
+            <select id="gridEnabled">
+              <option value="true">Enabled</option>
+              <option value="false">Disabled</option>
+            </select>
+          </label>
+          <label class="field">
+            Max Cameras in Grid (1–64)
+            <input id="gridMaxCameras" type="number" min="1" max="64" value="16" />
+          </label>
+          <label class="field">
+            Backup &amp; Recording Enabled
+            <select id="backupEnabled">
+              <option value="true">Enabled</option>
+              <option value="false">Disabled</option>
+            </select>
+          </label>
+          <label class="field">
+            GPU/CPU Compression (~90% smaller)
+            <select id="compressEnabled">
+              <option value="true">Enabled (720p @ 5 fps HEVC)</option>
+              <option value="false">Disabled (Raw Segments)</option>
+            </select>
+          </label>
+          <label class="field">
+            Upload Window Start Hour (0–23)
+            <input id="uploadStartHour" type="number" min="0" max="23" value="2" />
+          </label>
+          <label class="field">
+            Upload Window End Hour (0–24)
+            <input id="uploadEndHour" type="number" min="0" max="24" value="8" />
+          </label>
+          <label class="field">
+            Retention Days
+            <input id="retentionDays" type="number" min="1" max="3650" value="30" />
+          </label>
+          <label class="field">
+            Max Upload Rate (MB/s)
+            <input id="maxUploadMBps" type="number" min="0.5" max="100" step="0.5" value="5" />
+          </label>
+        </div>
+      </section>
+
+      <!-- Pluggable Storage Backend -->
+      <section class="card">
+        <div class="card-hdr">
+          <div>
+            <h2>Backup Storage Backend</h2>
+            <p class="sub">Upload compressed clips to Local/NAS/Google Drive, any S3-compatible bucket (AWS S3, Cloudflare R2, MinIO, Backblaze B2, Wasabi), WebDAV, or rclone.</p>
+          </div>
+          <button id="testStorageBtn" class="btn">Test Storage Connection</button>
+        </div>
+
+        <label class="field" style="max-width:340px;margin-bottom:16px;">
+          Storage Provider
+          <select id="storageType">
+            <option value="local">Local Folder / NAS / Google Drive / OneDrive</option>
+            <option value="s3">S3-Compatible (AWS S3, Cloudflare R2, MinIO, B2, Wasabi)</option>
+            <option value="webdav">WebDAV (Nextcloud, OwnCloud, Synology NAS)</option>
+            <option value="rclone">rclone Remote (70+ Cloud Providers)</option>
+          </select>
+        </label>
+
+        <!-- Local -->
+        <div id="cfg-local" class="grid-2">
+          <label class="field">
+            Destination Directory (leave blank for auto-detect)
+            <input id="localDir" type="text" placeholder="e.g. G:\My Drive\CameraBackups or /mnt/nas/nvr" />
+          </label>
+        </div>
+
+        <!-- S3 -->
+        <div id="cfg-s3" class="grid-2 hidden">
+          <label class="field">
+            S3 Endpoint URL
+            <input id="s3Endpoint" type="text" placeholder="https://s3.amazonaws.com or https://<id>.r2.cloudflarestorage.com" />
+          </label>
+          <label class="field">
+            Region
+            <input id="s3Region" type="text" placeholder="us-east-1 or auto (for R2)" />
+          </label>
+          <label class="field">
+            Bucket Name
+            <input id="s3Bucket" type="text" placeholder="my-nvr-backups" />
+          </label>
+          <label class="field">
+            Key Prefix
+            <input id="s3Prefix" type="text" placeholder="nvr-backups" />
+          </label>
+          <label class="field">
+            Access Key ID
+            <input id="s3AccessKey" type="text" autocomplete="off" placeholder="AKIA..." />
+          </label>
+          <label class="field">
+            Secret Access Key (masked once saved)
+            <input id="s3SecretKey" type="password" autocomplete="new-password" placeholder="Leave ******** to keep existing" />
+          </label>
+          <label class="field">
+            Path-Style URLs (enable for MinIO / custom S3)
+            <select id="s3PathStyle">
+              <option value="false">Virtual-Hosted (AWS S3 / R2)</option>
+              <option value="true">Path-Style (MinIO / Local)</option>
+            </select>
+          </label>
+        </div>
+
+        <!-- WebDAV -->
+        <div id="cfg-webdav" class="grid-2 hidden">
+          <label class="field">
+            WebDAV Base URL
+            <input id="davUrl" type="text" placeholder="https://nextcloud.example.com/remote.php/dav/files/user" />
+          </label>
+          <label class="field">
+            Folder Prefix
+            <input id="davPrefix" type="text" placeholder="nvr-backups" />
+          </label>
+          <label class="field">
+            Username
+            <input id="davUser" type="text" autocomplete="off" />
+          </label>
+          <label class="field">
+            Password / App Password (masked once saved)
+            <input id="davPass" type="password" autocomplete="new-password" placeholder="Leave ******** to keep existing" />
+          </label>
+        </div>
+
+        <!-- rclone -->
+        <div id="cfg-rclone" class="grid-2 hidden">
+          <label class="field">
+            rclone Remote Path
+            <input id="rcloneRemote" type="text" placeholder="e.g. gdrive:CameraBackups or b2:my-bucket/nvr" />
+          </label>
+          <label class="field">
+            rclone Binary Path
+            <input id="rcloneBin" type="text" value="rclone" />
+          </label>
+        </div>
+
+        <p id="storageTestResult" class="sub" style="margin-top:12px;"></p>
+      </section>
+    </div>
+  </div>
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let stateData = null;
+
+    function showToast(msg, isErr = false) {
+      const t = $('toast');
+      t.textContent = msg;
+      t.className = 'toast' + (isErr ? ' err' : '');
+      t.style.display = 'block';
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => (t.style.display = 'none'), 3500);
+    }
+
+    function updateStoragePanels() {
+      const t = $('storageType').value;
+      for (const k of ['local', 's3', 'webdav', 'rclone']) {
+        $('cfg-' + k).classList.toggle('hidden', k !== t);
+      }
+    }
+
+    function renderCameras(cameras) {
+      const tbody = $('camRows');
+      tbody.innerHTML = '';
+      if (!cameras.length) {
+        tbody.innerHTML = '<tr><td colspan="5" style="color:var(--muted);">No cameras reported by go2rtc yet.</td></tr>';
+        return;
+      }
+      for (const c of cameras) {
+        const tr = document.createElement('tr');
+        const statusCls = !c.enabled ? 'off' : c.producers > 0 ? '' : 'warn';
+        const statusTxt = !c.enabled ? 'DISABLED' : c.producers > 0 ? 'ONLINE' : 'IDLE';
+        tr.innerHTML = `
+          <td><strong>${c.name.replace(/[<>&"]/g, '')}</strong></td>
+          <td><span class="pill ${statusCls}">${statusTxt}</span></td>
+          <td><label class="sw"><input type="checkbox" data-cam="${encodeURIComponent(c.name)}" data-field="enabled" ${c.enabled ? 'checked' : ''}><span class="slider"></span></label></td>
+          <td><label class="sw"><input type="checkbox" data-cam="${encodeURIComponent(c.name)}" data-field="grid" ${c.grid ? 'checked' : ''}><span class="slider"></span></label></td>
+          <td><label class="sw"><input type="checkbox" data-cam="${encodeURIComponent(c.name)}" data-field="record" ${c.record ? 'checked' : ''}><span class="slider"></span></label></td>
+        `;
+        tbody.appendChild(tr);
+      }
+    }
+
+    function populateForm(data) {
+      stateData = data;
+      const cfg = data.config;
+      const l = data.gridLayout;
+      $('layoutBadge').textContent = `Grid: ${l.cols}×${l.rows} (${l.tileW}×${l.tileH}/tile · ${l.count} cam${l.count === 1 ? '' : 's'})`;
+      const b = data.backup || {};
+      $('backupBadge').textContent = b.active
+        ? `Backup: ${b.storageType || cfg.storage.type} · ${b.queuedClips || 0} queued`
+        : 'Backup: Standby';
+
+      renderCameras(data.cameras || []);
+      $('gridEnabled').value = String(cfg.grid.enabled);
+      $('gridMaxCameras').value = cfg.grid.maxCameras;
+      $('backupEnabled').value = String(cfg.backup.enabled);
+      $('compressEnabled').value = String(cfg.backup.compressEnabled);
+      $('uploadStartHour').value = cfg.backup.uploadStartHour;
+      $('uploadEndHour').value = cfg.backup.uploadEndHour;
+      $('retentionDays').value = cfg.backup.retentionDays;
+      $('maxUploadMBps').value = cfg.backup.maxUploadMBps;
+
+      $('storageType').value = cfg.storage.type;
+      $('localDir').value = cfg.storage.local.dir || '';
+      $('s3Endpoint').value = cfg.storage.s3.endpoint || '';
+      $('s3Region').value = cfg.storage.s3.region || '';
+      $('s3Bucket').value = cfg.storage.s3.bucket || '';
+      $('s3Prefix').value = cfg.storage.s3.prefix || '';
+      $('s3AccessKey').value = cfg.storage.s3.accessKeyId || '';
+      $('s3SecretKey').value = cfg.storage.s3.secretAccessKey || '';
+      $('s3PathStyle').value = String(Boolean(cfg.storage.s3.forcePathStyle));
+      $('davUrl').value = cfg.storage.webdav.url || '';
+      $('davPrefix').value = cfg.storage.webdav.prefix || '';
+      $('davUser').value = cfg.storage.webdav.username || '';
+      $('davPass').value = cfg.storage.webdav.password || '';
+      $('rcloneRemote').value = cfg.storage.rclone.remote || '';
+      $('rcloneBin').value = cfg.storage.rclone.bin || 'rclone';
+      updateStoragePanels();
+    }
+
+    function collectPayload() {
+      const cameras = {};
+      document.querySelectorAll('#camRows input[data-cam]').forEach((el) => {
+        const name = decodeURIComponent(el.dataset.cam);
+        if (!cameras[name]) cameras[name] = { enabled: true, grid: true, record: true };
+        cameras[name][el.dataset.field] = el.checked;
+      });
+      return {
+        grid: {
+          enabled: $('gridEnabled').value === 'true',
+          maxCameras: Number($('gridMaxCameras').value || 16),
+        },
+        backup: {
+          enabled: $('backupEnabled').value === 'true',
+          compressEnabled: $('compressEnabled').value === 'true',
+          uploadStartHour: Number($('uploadStartHour').value || 2),
+          uploadEndHour: Number($('uploadEndHour').value || 8),
+          retentionDays: Number($('retentionDays').value || 30),
+          maxUploadMBps: Number($('maxUploadMBps').value || 5),
+        },
+        storage: {
+          type: $('storageType').value,
+          local: { dir: $('localDir').value.trim() },
+          s3: {
+            endpoint: $('s3Endpoint').value.trim(),
+            region: $('s3Region').value.trim(),
+            bucket: $('s3Bucket').value.trim(),
+            prefix: $('s3Prefix').value.trim(),
+            accessKeyId: $('s3AccessKey').value.trim(),
+            secretAccessKey: $('s3SecretKey').value,
+            forcePathStyle: $('s3PathStyle').value === 'true',
+          },
+          webdav: {
+            url: $('davUrl').value.trim(),
+            prefix: $('davPrefix').value.trim(),
+            username: $('davUser').value.trim(),
+            password: $('davPass').value,
+          },
+          rclone: {
+            remote: $('rcloneRemote').value.trim(),
+            bin: $('rcloneBin').value.trim() || 'rclone',
+          },
+        },
+        cameras,
+      };
+    }
+
+    async function loadState() {
+      const res = await fetch('/api/admin/state', { credentials: 'same-origin' });
+      if (res.status === 401 || res.status === 403) {
+        $('appView').classList.add('hidden');
+        $('loginView').classList.remove('hidden');
+        return;
+      }
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      $('loginView').classList.add('hidden');
+      $('appView').classList.remove('hidden');
+      populateForm(data);
+    }
+
+    $('storageType').addEventListener('change', updateStoragePanels);
+    $('refreshBtn').addEventListener('click', () => loadState().then(() => showToast('Refreshed')).catch((e) => showToast(e.message, true)));
+
+    $('saveBtn').addEventListener('click', async () => {
+      $('saveBtn').disabled = true;
+      try {
+        const res = await fetch('/api/admin/config', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(collectPayload()),
+        });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error || 'Save failed');
+        showToast('Configuration saved — live services will apply within 5s');
+        await loadState();
+      } catch (e) {
+        showToast(e.message, true);
+      } finally {
+        $('saveBtn').disabled = false;
+      }
+    });
+
+    $('testStorageBtn').addEventListener('click', async () => {
+      $('testStorageBtn').disabled = true;
+      $('storageTestResult').textContent = 'Testing storage connection...';
+      try {
+        const res = await fetch('/api/admin/storage/test', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ storage: collectPayload().storage }),
+        });
+        const data = await res.json();
+        $('storageTestResult').style.color = data.ok ? 'var(--accent)' : 'var(--danger)';
+        $('storageTestResult').textContent = (data.ok ? '✓ ' : '✗ ') + (data.message || data.error || 'Unknown response');
+      } catch (e) {
+        $('storageTestResult').style.color = 'var(--danger)';
+        $('storageTestResult').textContent = '✗ ' + e.message;
+      } finally {
+        $('testStorageBtn').disabled = false;
+      }
+    });
+
+    $('loginBtn').addEventListener('click', async () => {
+      $('loginErr').textContent = '';
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ key: $('loginKey').value.trim() }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        $('loginErr').textContent = data.error || 'Invalid API key';
+        return;
+      }
+      $('loginKey').value = '';
+      await loadState();
+    });
+
+    loadState().catch((e) => showToast(e.message, true));
+  </script>
+</body>
+</html>
