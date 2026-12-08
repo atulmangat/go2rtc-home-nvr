@@ -49,7 +49,7 @@ Off-the-shelf camera apps lock your footage behind cloud subscriptions, stutter 
 
 ### Living-Room Android TV Monitor (24/7 Zero-Copy HEVC)
 <p align="center">
-  <img src="./docs/assets/tv-grid-showcase.png" alt="Android TV 2x2 Grid Monitor Showcase" width="100%" />
+  <img src="./docs/assets/tv-grid-showcase.png" alt="Android TV 2x2 security camera grid monitor running 24/7 zero-copy MediaCodec HEVC decoding" width="100%" />
 </p>
 
 - **Zero-copy `MediaCodec` + `SurfaceView`** decoding of the 20 fps Closed-GOP HEVC stream — stays cool and fluid 24/7 without frame drops.
@@ -58,7 +58,7 @@ Off-the-shelf camera apps lock your footage behind cloud subscriptions, stutter 
 
 ### Hardened Mobile PWA (iOS Safari & Android Chrome)
 <p align="center">
-  <img src="./docs/assets/mobile-pwa-showcase.png" alt="Hardened Mobile PWA Showcase" width="100%" />
+  <img src="./docs/assets/mobile-pwa-showcase.png" alt="Self-hosted mobile PWA for iOS and Android security cameras with 2x2 grid, pinch-to-zoom, PTZ controls, and siren" width="100%" />
 </p>
 
 - **Installable PWA** with dark glassmorphic UI, instant grid autoplay, tap-to-reveal HUD, fullscreen mode, and **1×–5× pinch-to-zoom & pan**.
@@ -78,6 +78,22 @@ Exposing home security cameras to the internet requires real defense in depth:
 - **Unique Host Telemetry:** Tracks daily unique web viewers via a privacy-preserving browser + IP signature, surfaced live on the Android TV HUD.
 
 > Full threat model and hardening checklist: [docs/SECURITY.md](./docs/SECURITY.md).
+
+---
+
+## How It Compares
+
+Looking for a lightweight **Frigate alternative** or **free Blue Iris alternative on Windows** without Docker or paid licenses?
+
+| Feature | go2rtc Home NVR | Frigate | Blue Iris | Vendor Cloud Apps |
+| :--- | :--- | :--- | :--- | :--- |
+| **License / Cost** | Free (MIT) | Free (MIT) | Paid (Windows) | Subscription |
+| **Dependencies** | Node.js + FFmpeg + `go2rtc` (**0 npm deps**) | Docker + MQTT + YAML | Windows installer | Proprietary cloud |
+| **Stall-Proof 2×2 Grid** | Decoupled 20 fps NVENC YUV420p ring | Browser WebRTC / MSE | Built-in | Often stutters / limited |
+| **Native Android TV App** | Included (~33 KB zero-copy HEVC APK) | Community / HA dashboard | Third-party | Rarely supported |
+| **Mobile Remote Access** | Hardened PWA + 10s heartbeat cutoff | Via Home Assistant / proxy | Paid mobile app | Cloud relay |
+| **AI Object Detection** | Optional YOLO11s overlay | Best-in-class built-in | Via CodeProject.AI | Cloud-gated |
+| **Cloud Backup Size** | ~90% smaller (720p @ 5 fps HEVC) | External sync | External sync | Paid cloud tiers |
 
 ---
 
