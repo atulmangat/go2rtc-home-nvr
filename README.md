@@ -51,6 +51,8 @@ Buy a $30 home security camera today and you're immediately trapped:
 | **Living-Room TV Monitor (`android-tv/`)** | 33 KB native Android TV app with hardware decoding, D-pad switching, 6-click siren, and a daily security HUD |
 | **Own Your Cloud Backups (`backup/backup-daemon.mjs`)** | Compresses 24/7 footage ~90% smaller (~1.5 GB/day for 4 cams) and uploads overnight to **Local/NAS, S3, Cloudflare R2, MinIO, WebDAV, or rclone** |
 
+> **Known limitations:** Long-term tested on one host so far (Windows 11, RTX 3060, 4× 1080p HEVC cameras); the Docker/CPU path works but has had less mileage. PTZ is currently Xiaomi-only (ONVIF PTZ is on the [roadmap](#roadmap)). Not a Frigate replacement — there is no built-in object detection or Home Assistant integration yet (only an optional YOLO11s overlay).
+
 ---
 
 ## Architecture Overview
@@ -115,7 +117,7 @@ Looking for a lightweight **Frigate alternative** or **free Blue Iris alternativ
 | :--- | :--- | :--- | :--- | :--- |
 | **License / Cost** | Free (MIT) | Free (MIT) | Paid (Windows) | Subscription |
 | **Dependencies** | Node.js + FFmpeg + `go2rtc` (**0 npm deps**) | Docker + MQTT + YAML | Windows installer | Proprietary cloud |
-| **Stall-Proof 2×2 Grid** | Decoupled 20 fps NVENC YUV420p ring | Browser WebRTC / MSE | Built-in | Often stutters / limited |
+| **Stall-Resistant 2×2 Grid** | Decoupled 20 fps NVENC YUV420p ring | Browser WebRTC / MSE | Built-in | Often stutters / limited |
 | **Native Android TV App** | Included (~33 KB zero-copy HEVC APK) | Community / HA dashboard | Third-party | Rarely supported |
 | **Mobile Remote Access** | Hardened PWA + 10s heartbeat cutoff | Via Home Assistant / proxy | Paid mobile app | Cloud relay |
 | **AI Object Detection** | Optional YOLO11s overlay | Best-in-class built-in | Via CodeProject.AI | Cloud-gated |
@@ -291,7 +293,7 @@ Any camera [go2rtc](https://github.com/AlexxIT/go2rtc) can ingest: RTSP/ONVIF IP
 No. Live video stays on your LAN. The optional backup writes compressed clips to a folder you choose (`DRIVE_DIR`, for example a Google Drive, OneDrive or rclone mount). The optional weather/AQI widget only contacts Open-Meteo when you set `AQI_*` variables.
 
 **How is it different from Frigate or other NVRs?**
-Frigate and similar suites are more full-featured (built-in detection, Home Assistant integration). This project is a smaller zero-npm-dependency stack focused on a stall-proof 20 fps NVENC 2×2 grid, a ~33 KB native Android TV monitor, a hardened mobile PWA and aggressive off-peak GPU-compressed backup.
+Frigate and similar suites are more full-featured (built-in detection, Home Assistant integration). This project is a smaller zero-npm-dependency stack focused on a stall-resistant 20 fps NVENC 2×2 grid, a ~33 KB native Android TV monitor, a hardened mobile PWA and aggressive off-peak GPU-compressed backup.
 
 **How do I watch remotely?**
 Put HTTPS in front of `server/lan-proxy.mjs` (Cloudflare Tunnel, Tailscale, Caddy or Nginx) and open `/mobile`. Never expose go2rtc directly. See [docs/SECURITY.md](./docs/SECURITY.md).
