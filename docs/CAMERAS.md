@@ -16,11 +16,26 @@ The project began on Xiaomi / Mi Home cameras, which is why those are the best-e
 
 ## Tested cameras
 
-Open a PR adding a row (see below). "Tested" means you ran it for at least a day.
+Open a PR adding a row (see below). "Tested" means you ran it for at least a day. You can also file a report using the **Camera Compatibility / Support** issue template.
 
 | Camera | Source type | Video | PTZ | Siren | Tested by |
 | :--- | :--- | :---: | :---: | :---: | :--- |
 | Xiaomi `chuangmi.camera.069a01` | `xiaomi://` | yes | yes | yes | maintainer |
+
+## Brand notes (untested, community reference)
+
+These URL formats come from vendor and go2rtc documentation, **not from testing with this project** — treat them as starting points. Always prefer the high-quality main stream for recording; if a camera offers a lower-resolution substream you do not need to add it, the grid already scales each camera down.
+
+| Brand | Typical source URL | Notes |
+| :--- | :--- | :--- |
+| Reolink | `rtsp://user:pass@CAM_IP:554/h264Preview_01_main` | Also `h265Preview_01_main` on HEVC models, or `Preview_01_main` on newer firmware. Many E1 / Argus models support two-way audio; battery models often block RTSP unless on specific firmware. |
+| TP-Link Tapo | `rtsp://user:pass@CAM_IP:554/stream1` | Use the camera account created in the Tapo app, not the TP-Link cloud login. `stream2` is the low-resolution substream. Many C-series models support two-way audio. |
+| Hikvision | `rtsp://user:pass@CAM_IP:554/Streaming/Channels/101` | `101` = channel 1 main stream, `102` = substream. If digest auth fails, enable ONVIF/RTSP digest auth in the camera's network settings. |
+| Dahua / Amcrest | `rtsp://user:pass@CAM_IP:554/cam/realmonitor?channel=1&subtype=0` | `subtype=0` = main, `subtype=1` = substream. ONVIF is available on most models. |
+| Wyze | requires Docker-Wyze-Bridge or custom firmware | Stock Wyze firmware has no RTSP. Docker-Wyze-Bridge or Thingino/wz_mini hacks expose RTSP, which go2rtc can then ingest. |
+| ONVIF (generic) | `onvif://user:pass@CAM_IP:80` | go2rtc discovers the stream URI itself; works for many Hikvision/Dahua/Reolink/other cameras without knowing the exact RTSP path. |
+
+If you confirm any of these, please replace "untested" with a row in the table above via PR.
 
 ## Adding a camera
 
