@@ -34,6 +34,7 @@ import {
   moveOnvifPtz,
   resolveOnvifTarget,
 } from './onvif-ptz.mjs';
+import { createHaTelemetry } from './ha-telemetry.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LISTEN_HOST = process.env.PROXY_HOST || '0.0.0.0';
@@ -256,6 +257,13 @@ function recordInvalidLoginStat(newlyLocked = false) {
   webStats.invalidToday += 1;
   if (newlyLocked) webStats.blockedToday += 1;
   saveWebStats();
+  try {
+    haTelemetry.notifyAuthEvent({
+      invalidToday: webStats.invalidToday,
+      blockedToday: webStats.blockedToday,
+      newlyLocked,
+    });
+  } catch {}
 }
 
 function recordWebViewHost(req) {
@@ -318,6 +326,21 @@ function getWebViewStatsSummary() {
   };
 }
 loadWebStats();
+
+// Home Assistant telemetry bridge (webhook POSTs and/or minimal MQTT publish client, zero npm deps)
+const haTelemetry = createHaTelemetry(loadNvrConfig().telemetry);
+const cameraOnlineMap = new Map(); // cam -> bool, refreshed by the 20s supervisor loop
+haTelemetry.setStateProvider(() => {
+  const summary = getWebViewStatsSummary();
+  return {
+    cameras: Array.from(cameraOnlineMap.entries()).map(([name, online]) => ({ name, online })),
+    uniqueToday: summary.uniqueToday,
+    activeNow: summary.activeNow,
+    invalidToday: summary.invalidToday,
+    blockedToday: summary.blockedToday,
+  };
+});
+haTelemetry.start();
 
 function sanitizeSid(raw) {
   if (typeof raw !== 'string') return '';
@@ -1555,6 +1578,22 @@ setInterval(async () => {
   try {
     const streams = await fetchUpstreamJson('/api/streams');
     go2rtcDownStreak = 0;
+    if (streams && typeof streams === 'object') {
+      for (const [name, info] of Object.entries(streams)) {
+        if (name === 'grid') continue;
+        const producers = Array.isArray(info?.producers) ? info.producers : [];
+        const online = producers.some(
+          (p) =>
+            p &&
+            ((Array.isArray(p.receivers) && p.receivers.length > 0) ||
+              (Array.isArray(p.medias) && p.medias.length > 0))
+        );
+        cameraOnlineMap.set(name, online);
+      }
+      for (const known of Array.from(cameraOnlineMap.keys())) {
+        if (!(known in streams)) cameraOnlineMap.delete(known);
+      }
+    }
     const gridProducers = Array.isArray(streams?.grid?.producers) ? streams.grid.producers : [];
     const hasActiveGridRtsp = gridProducers.some(
       (p) => p && (p.format_name === 'rtsp' || typeof p.bytes_recv === 'number')
@@ -1616,6 +1655,7 @@ setInterval(async () => {
     }
   } catch {
     cameraFreezeTracker.clear();
+    for (const k of cameraOnlineMap.keys()) cameraOnlineMap.set(k, false);
     go2rtcDownStreak += 1;
     if (go2rtcDownStreak >= 2 && now - lastGo2rtcHealAt > 60000) {
       go2rtcDownStreak = 0;

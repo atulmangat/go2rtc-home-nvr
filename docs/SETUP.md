@@ -171,3 +171,32 @@ AQI_TIMEZONE=auto
    Copy-Item .\config\grid-features.json.example .\server\grid-features.json
    ```
 3. Set `"yoloEnabled": true` in `server/grid-features.json` and restart the grid service.
+
+---
+
+## 9. Optional: Home Assistant Telemetry (MQTT / Webhook)
+
+`server/lan-proxy.mjs` can publish lightweight telemetry for Home Assistant with **zero npm dependencies** (webhook POSTs use the built-in `fetch`, and MQTT is a minimal 3.1.1 publish-only client over `node:net`/`node:tls`):
+
+- Per-camera online/offline status (binary sensors)
+- Daily unique web viewer host count (plus currently active viewers)
+- Invalid login / lockout counters and instant lockout alert events
+
+Enable it in `server/nvr-config.json` (copy the `telemetry` block from `config/nvr-config.json.example`) or via environment variables:
+
+```json
+"telemetry": {
+  "enabled": true,
+  "webhookUrl": "https://homeassistant.local/api/webhook/YOUR_WEBHOOK_ID",
+  "mqtt": { "host": "192.168.1.2", "port": 1883, "tls": false, "username": "mqtt-user", "password": "mqtt-pass" },
+  "topicPrefix": "nvr",
+  "intervalSec": 60
+}
+```
+
+Either transport works alone or both together:
+
+- **MQTT:** sensors appear automatically through Home Assistant MQTT discovery under one `go2rtc NVR` device (topics `nvr/go2rtc_nvr/camera/<name>`, `nvr/go2rtc_nvr/stats/...`).
+- **Webhook:** each publish is a JSON POST `{"topic": "...", "payload": "...", "at": "<iso>"}` to `webhookUrl`, so you can wire it into a webhook automation.
+
+Env var equivalents: `HA_TELEMETRY_ENABLED`, `HA_WEBHOOK_URL`, `MQTT_HOST`, `MQTT_PORT`, `MQTT_TLS`, `MQTT_USERNAME`, `MQTT_PASSWORD`, `HA_TOPIC_PREFIX`, `HA_DEVICE_NAME`, `HA_DEVICE_ID`, `HA_TELEMETRY_INTERVAL_SEC`.
