@@ -8,7 +8,8 @@
  *     1) Header: X-API-Key: <key>  (or Authorization: Bearer <key>)
  *     2) Cookie: cam_key=<key>     (set automatically when opening /?key=<key> or /grid.html?key=<key>)
  *     3) Query:  ?key=<key>
- * - Allowlists ONLY video streams, sanitized /api/streams, /health, UI assets, and PTZ.
+ * - Allowlists ONLY video streams, sanitized /api/streams, /health, UI assets, and PTZ
+ *   (Xiaomi via go2rtc, ONVIF cameras via direct SOAP from server/onvif-ptz.mjs).
  * - Blocks /api/config, /api/restart, and all admin/mutating routes with 403 Forbidden.
  */
 import http from 'node:http';
@@ -27,6 +28,12 @@ import {
   computeGridLayout,
 } from './nvr-config.mjs';
 import { createStorageBackend } from '../backup/storage-backends.mjs';
+import {
+  classifyProducerUrl,
+  classifyProducers,
+  moveOnvifPtz,
+  resolveOnvifTarget,
+} from './onvif-ptz.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const LISTEN_HOST = process.env.PROXY_HOST || '0.0.0.0';
@@ -841,6 +848,47 @@ function stripKeyParam(url) {
   return clean.pathname + clean.search;
 }
 
+// --- PTZ helpers (shared by Xiaomi, ONVIF and vendor-neutral routes) ---
+
+// Serialize PTZ per camera (also enforces the post-move cooldown). Returns a
+// release function, or null when the camera is busy / cooling down.
+function tryAcquirePtz(src) {
+  const now = Date.now();
+  const activeSince = ptzInFlight.get(src) || 0;
+  const lastDone = ptzLastDone.get(src) || 0;
+  if ((activeSince && now - activeSince < 10000) || now - lastDone < PTZ_COOLDOWN_MS) return null;
+  ptzInFlight.set(src, now);
+  let released = false;
+  return () => {
+    if (released) return;
+    released = true;
+    ptzInFlight.delete(src);
+    ptzLastDone.set(src, Date.now());
+  };
+}
+
+// Resolve how to PTZ a named stream from go2rtc's producer list. The camera
+// host/credentials are derived server-side from the producer URL and never
+// returned to the client. kind: 'xiaomi' | 'onvif' | false (unsupported) |
+// null (unknown camera).
+async function getStreamPtzTarget(src) {
+  const raw = await fetchUpstreamJson('/api/streams');
+  const info = raw && typeof raw === 'object' ? raw[src] : null;
+  if (!info || typeof info !== 'object') return { kind: null, target: null };
+  const producers = Array.isArray(info.producers) ? info.producers : [];
+  let onvifTarget = null;
+  for (const producer of producers) {
+    const producerUrl = producer && typeof producer === 'object' ? producer.url : null;
+    const kind = classifyProducerUrl(producerUrl);
+    if (kind === 'xiaomi') return { kind, target: null };
+    if (kind === 'onvif' && !onvifTarget) {
+      onvifTarget = resolveOnvifTarget(producerUrl);
+      if (onvifTarget) return { kind, target: onvifTarget };
+    }
+  }
+  return { kind: false, target: null };
+}
+
 function proxyRequest(clientReq, clientRes, targetPath, mobileSid = '') {
   // Disable TCP Nagle coalescing and enable keepalive for 24/7 uninterrupted TV streaming
   if (clientReq.socket) {
@@ -1117,6 +1165,7 @@ const server = http.createServer(async (req, res) => {
           name,
           producers: Array.isArray(info?.producers) ? info.producers.length : 0,
           consumers: Array.isArray(info?.consumers) ? info.consumers.length : 0,
+          ptz: classifyProducers(info?.producers),
           enabled: entry.enabled !== false,
           grid: entry.grid !== false,
           record: entry.record !== false,
@@ -1216,7 +1265,8 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Sanitized /api/streams: exposes camera names and active counts, NEVER internal Xiaomi URIs
+  // Sanitized /api/streams: exposes camera names, active counts and a PTZ
+  // capability hint ('xiaomi' | 'onvif' | false), NEVER producer URLs/credentials
   if (req.method === 'GET' && pathname === '/api/streams') {
     try {
       const raw = await fetchUpstreamJson('/api/streams');
@@ -1235,6 +1285,7 @@ const server = http.createServer(async (req, res) => {
         sanitized[name] = {
           producers: Array.isArray(info?.producers) ? info.producers.length : 0,
           consumers: Array.isArray(info?.consumers) ? info.consumers.length : 0,
+          ptz: name === 'grid' ? false : classifyProducers(info?.producers),
         };
       }
       sendJson(res, 200, sanitized);
@@ -1293,29 +1344,76 @@ const server = http.createServer(async (req, res) => {
     return;
   }
 
-  // Allowlisted PTZ control endpoint (serialized per camera so rapid taps never stall CS2 video)
-  if (req.method === 'POST' && pathname === '/api/xiaomi/ptz') {
+  // Allowlisted PTZ control endpoints (serialized per camera so rapid taps
+  // never stall video): legacy Xiaomi via go2rtc, explicit ONVIF direct to
+  // the camera, and a vendor-neutral route that dispatches by camera type.
+  // Clients only supply src + dir (+ optional ONVIF speed); the camera host
+  // and credentials always come from go2rtc's producer URLs server-side.
+  if (
+    req.method === 'POST' &&
+    (pathname === '/api/xiaomi/ptz' || pathname === '/api/onvif/ptz' || pathname === '/api/ptz')
+  ) {
     const dir = url.searchParams.get('dir');
     const src = url.searchParams.get('src');
-    if (!src || !dir || !ALLOWED_PTZ_DIRS.has(dir)) {
+    if (!src || src === 'grid' || !dir || !ALLOWED_PTZ_DIRS.has(dir)) {
       sendJson(res, 400, { error: 'Invalid PTZ parameters' });
       return;
     }
-    const now = Date.now();
-    const activeSince = ptzInFlight.get(src) || 0;
-    const lastDone = ptzLastDone.get(src) || 0;
-    if ((activeSince && now - activeSince < 10000) || now - lastDone < PTZ_COOLDOWN_MS) {
+    const releasePtz = tryAcquirePtz(src);
+    if (!releasePtz) {
       sendJson(res, 429, { error: 'Camera is still moving — wait a moment' });
       return;
     }
-    ptzInFlight.set(src, now);
-    const releasePtz = () => {
-      ptzInFlight.delete(src);
-      ptzLastDone.set(src, Date.now());
-    };
-    res.once('finish', releasePtz);
-    res.once('close', releasePtz);
-    proxyRequest(req, res, stripKeyParam(url));
+    if (pathname === '/api/xiaomi/ptz') {
+      res.once('finish', releasePtz);
+      res.once('close', releasePtz);
+      proxyRequest(req, res, stripKeyParam(url));
+      return;
+    }
+    let resolved;
+    try {
+      resolved = await getStreamPtzTarget(src);
+    } catch (err) {
+      releasePtz();
+      sendJson(res, 502, { error: 'Failed to query camera streams', detail: err.message });
+      return;
+    }
+    if (resolved.kind === null) {
+      releasePtz();
+      sendJson(res, 404, { error: 'Unknown camera' });
+      return;
+    }
+    if (resolved.kind === 'xiaomi' && pathname === '/api/ptz') {
+      res.once('finish', releasePtz);
+      res.once('close', releasePtz);
+      proxyRequest(
+        req,
+        res,
+        `/api/xiaomi/ptz?src=${encodeURIComponent(src)}&dir=${encodeURIComponent(dir)}`
+      );
+      return;
+    }
+    if (resolved.kind !== 'onvif') {
+      releasePtz();
+      sendJson(res, 501, {
+        ok: false,
+        error:
+          resolved.kind === 'xiaomi'
+            ? 'This camera uses Xiaomi PTZ; use /api/ptz or /api/xiaomi/ptz'
+            : 'PTZ is not supported for this camera type',
+      });
+      return;
+    }
+    try {
+      await moveOnvifPtz(resolved.target, dir, { speed: url.searchParams.get('speed') });
+      sendJson(res, 200, { ok: true, src, dir, transport: 'onvif' });
+    } catch (err) {
+      // err messages from onvif-ptz.mjs are credential-free (generic failures
+      // or the camera's own SOAP fault text, truncated).
+      console.warn(`[lan-proxy] ONVIF PTZ failed for ${src} ${dir}: ${err.message}`);
+      sendJson(res, 502, { ok: false, error: 'ONVIF PTZ failed', detail: err.message });
+    }
+    releasePtz();
     return;
   }
 

@@ -596,6 +596,9 @@
 
     let videoJsLoaded = false;
     let cameraNames = [];
+    // Per-camera PTZ capability from /api/streams: 'xiaomi' | 'onvif' | false
+    // (undefined entry = older proxy without the field; PTZ pad stays visible).
+    let cameraPtz = {};
     let activeStream = 'grid';
     let isPaused = false;
     let idleTimer = null;
@@ -708,7 +711,7 @@
       const isGrid = name === 'grid' && cameraNames.length > 0;
       $('backGridBtn').classList.toggle('hidden', isGrid || !cameraNames.length);
 
-      const showPtz = name !== 'grid';
+      const showPtz = name !== 'grid' && cameraPtz[name] !== false;
       $('ptzCard').classList.toggle('hidden', !showPtz);
       if (showPtz) $('ptzCamName').textContent = name;
 
@@ -765,7 +768,15 @@
       resetIdleTimer();
     }
 
-    function buildCameraUi(names) {
+    function buildCameraUi(input) {
+      // Accepts the /api/streams map (preferred, carries ptz hints) or a plain name list.
+      const names = Array.isArray(input) ? input : Object.keys(input || {});
+      cameraPtz = {};
+      if (input && !Array.isArray(input)) {
+        for (const [n, info] of Object.entries(input)) {
+          if (info && typeof info === 'object' && 'ptz' in info) cameraPtz[n] = info.ptz;
+        }
+      }
       cameraNames = names.filter((n) => n !== 'grid');
       const ordered = names.includes('grid') ? ['grid', ...cameraNames] : cameraNames;
 
@@ -826,7 +837,7 @@
       const data = await r.json();
       $('loginView').classList.add('hidden');
       $('appView').classList.remove('hidden');
-      buildCameraUi(Object.keys(data));
+      buildCameraUi(data);
       refreshStatus();
       clearInterval(infoTimer);
       infoTimer = setInterval(refreshStatus, 60000);
@@ -1154,11 +1165,17 @@
         if (navigator.vibrate) navigator.vibrate(25);
         showToast(`Moving ${activeStream} ${dir}...`, false, 3500);
         try {
-          const r = await fetch(`/api/xiaomi/ptz?src=${encodeURIComponent(activeStream)}&dir=${dir}`, { method: 'POST' });
+          const cap = cameraPtz[activeStream];
+          const endpoint = cap === 'xiaomi' ? '/api/xiaomi/ptz' : cap === 'onvif' ? '/api/onvif/ptz' : '/api/ptz';
+          const r = await fetch(`${endpoint}?src=${encodeURIComponent(activeStream)}&dir=${dir}`, { method: 'POST' });
           if (r.status === 429) {
             showToast('Camera still moving — wait a second', false, 1500);
+          } else if (r.ok) {
+            showToast(`Moved ${dir}`, false, 1400);
           } else {
-            showToast(r.ok ? `Moved ${dir}` : `PTZ failed (${r.status})`, !r.ok, 1400);
+            const j = await r.json().catch(() => null);
+            const detail = j && (j.detail || j.error);
+            showToast(detail ? `PTZ failed: ${detail}` : `PTZ failed (${r.status})`, true, 2200);
           }
         } catch {
           showToast('PTZ error', true, 1800);

@@ -37,7 +37,7 @@ When `yoloEnabled` is toggled on in `server/grid-features.json`, frames are peri
 - **Mobile PWA (`GET /mobile`)**: Serves the self-contained dark glassmorphic PWA (`server/mobile/index.html`, `manifest.webmanifest`, `icon.svg`).
 - **MSE / WebSocket Streaming (`/api/ws`)**: Authenticates the upgrade request, validates `Origin`/`Host`, and bridges the browser WebSocket to `127.0.0.1:1984/api/ws`.
 - **10-Second Heartbeat Reaper (`POST /api/heartbeat`)**: Mobile browsers on iOS/Android often leave WebSockets half-open when backgrounded or locked. The proxy tracks active WebSocket sessions against client heartbeats and forcibly terminates upstream `go2rtc` streams within 10 seconds of a missed heartbeat, keeping residential uplink bandwidth at `0 KB/s` when idle.
-- **Serialized PTZ Control (`POST /api/ptz`)**: Translates directional pan/tilt requests and serializes them per camera so rapid taps never jam the camera motor or drop active streams.
+- **Serialized PTZ Control (`POST /api/ptz`)**: Translates directional pan/tilt requests and serializes them per camera so rapid taps never jam the camera motor or drop active streams. Xiaomi cameras are proxied to go2rtc (`/api/xiaomi/ptz`); ONVIF cameras are driven directly by `server/onvif-ptz.mjs` (SOAP `ContinuousMove`/`Stop`, host and credentials resolved server-side from go2rtc producer URLs).
 - **All-Camera Siren (`POST /api/siren`)**: Generates a PCMA 8 kHz alarm tone and pushes it via `go2rtc`'s two-way audio backchannel across all configured cameras for 30 seconds.
 - **Daily Web Viewer Telemetry (`GET /api/stats`)**: Computes a privacy-preserving daily unique host count using a hashed browser + IP signature and tracks invalid login attempts, exposed to the Android TV HUD.
 

@@ -5,7 +5,7 @@
 Key facts:
 - Runs on Windows 10/11 with an NVIDIA GPU (Linux/macOS work for the Node services with wrapper changes).
 - go2rtc is bound to 127.0.0.1; all remote access goes through an authenticated proxy (timing-safe API key, HttpOnly SameSite=Strict cookie, same-origin WebSocket checks, 3-strike 1-hour lockout, 10 s heartbeat reaper).
-- Camera support: video/grid/backup work with any go2rtc source; PTZ is Xiaomi-only today; siren needs a go2rtc audio backchannel. Contributions for more cameras are welcome.
+- Camera support: video/grid/backup work with any go2rtc source; PTZ works on Xiaomi (via go2rtc) and standard ONVIF cameras (direct SOAP ContinuousMove/Stop from the proxy); siren needs a go2rtc audio backchannel. Contributions for more cameras are welcome.
 
 ## Docs
 - [README](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/README.md): overview, quick start, FAQ
@@ -17,6 +17,7 @@ Key facts:
 ## Source
 - [server/grid-stream.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/server/grid-stream.mjs): dynamic N-camera decoders, monotonic 20 fps compositor, hevc_nvenc/libx264/libx265
 - [server/lan-proxy.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/server/lan-proxy.mjs): authenticated gateway, /admin control panel APIs, and mobile PWA host
+- [server/onvif-ptz.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/server/onvif-ptz.mjs): zero-dependency ONVIF PTZ client (GetCapabilities/GetProfiles discovery, ContinuousMove/Stop)
 - [server/nvr-config.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/server/nvr-config.mjs): shared runtime config store, N-camera grid layout math, secret redaction
 - [backup/storage-backends.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/backup/storage-backends.mjs): zero-dependency Local/NAS, S3 SigV4, WebDAV, and rclone upload drivers
 - [backup/backup-daemon.mjs](https://github.com/atulmangat/go2rtc-home-nvr/blob/main/backup/backup-daemon.mjs): recording, compression, scheduled sync

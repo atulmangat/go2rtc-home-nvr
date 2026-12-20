@@ -11,7 +11,7 @@ The project began on Xiaomi / Mi Home cameras, which is why those are the best-e
 | Live 2×2 grid, solo view, Android TV, Mobile PWA | Expected to work | Needs H.264 or H.265 video. Grid decodes each camera to 960×540 so resolution/codec mix is fine. |
 | Continuous recording + off-peak compressed backup | Expected to work | Records from go2rtc's RTSP restream. |
 | YOLO overlay | Expected to work | Runs on decoded frames. |
-| **PTZ** | **Xiaomi only today** | The proxy route is `POST /api/xiaomi/ptz`, which calls go2rtc's Xiaomi API. ONVIF PTZ support would be a great contribution. |
+| **PTZ** | **Xiaomi and ONVIF cameras** | Xiaomi goes through go2rtc (`POST /api/xiaomi/ptz`). Standard ONVIF cameras (Reolink, Tapo, Hikvision, Dahua, etc.) are panned/tilted directly by the proxy with ONVIF SOAP `ContinuousMove`/`Stop` (`POST /api/onvif/ptz`). The Mobile PWA uses the vendor-neutral `POST /api/ptz`, which dispatches per camera. Camera host and credentials are read server-side from the go2rtc producer URL and are never sent to the browser. |
 | **Siren / two-way audio** | Cameras with a go2rtc-supported audio backchannel | The siren streams PCMA/8000 audio to the camera via go2rtc. Many RTSP/ONVIF cameras with a speaker support this; not all do. |
 
 ## Tested cameras
@@ -38,12 +38,20 @@ Open a PR adding a row (see below). "Tested" means you ran it for at least a day
 3. Start the stack and confirm the stream plays in the Mobile PWA.
 4. Open a PR adding your camera to the table above, with the stream URL format (credentials redacted).
 
+## ONVIF PTZ notes
+
+- ONVIF must be enabled on the camera, and the account in `go2rtc.yaml` needs PTZ permission. The proxy (`server/onvif-ptz.mjs`, zero npm dependencies) discovers the media/PTZ services with `GetCapabilities`/`GetProfiles`, then sends `ContinuousMove` for about 0.7 s followed by `Stop`.
+- For `onvif://user:pass@host:port` sources, the port in the URL is used for ONVIF. For `rtsp://...` sources (the usual Reolink/Tapo/Hikvision/Dahua setup), the same host is assumed to serve ONVIF on port 80; set `ONVIF_PORT` in `.env` if your camera uses a different ONVIF port.
+- A media profile with a `PTZConfiguration` is selected automatically. If the `onvif://` URL has `?subtype=<profile-token>`, that profile is preferred when it is PTZ-capable.
+- `/api/streams` reports a per-camera `ptz` hint (`xiaomi`, `onvif`, or `false`) based on the source type, and the Mobile PWA hides the PTZ pad when it is `false`. The hint cannot know whether a fixed (non-motorized) RTSP camera responds to ONVIF PTZ; such a camera will simply report a PTZ error.
+- Physical-hardware testing of ONVIF PTZ (Reolink, Tapo, Hikvision, Dahua) is still wanted: please open a PR adding your camera to the table above, with the redacted stream URL format.
+
 ## Contributing deeper camera support
 
 Good first PRs:
 
-- **ONVIF PTZ:** add a vendor-neutral PTZ route (for example `POST /api/ptz`) next to the Xiaomi one and have the PWA and Android TV app use whichever the camera supports. Keep the existing allowlist, direction validation and per-camera serialization.
-- **Capability detection:** report per-camera `ptz` / `siren` support from `/api/streams` so the UI hides controls a camera cannot use.
+- **ONVIF PTZ hardware reports:** test the routes above on real Reolink/Tapo/Hikvision/Dahua units and report quirks (ports, profiles, auth) per brand.
+- **Capability detection:** report per-camera `siren` support from `/api/streams` so the UI hides controls a camera cannot use.
 - **Compatibility reports:** URL formats, codec quirks, and known-good settings for other brands.
 
 See [CONTRIBUTING.md](../CONTRIBUTING.md) for the ground rules.
