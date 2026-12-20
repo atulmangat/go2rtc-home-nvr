@@ -21,12 +21,23 @@ body:
         - "Tapo / HomeKit / Other go2rtc source"
     validations:
       required: true
+  - type: dropdown
+    id: codec
+    attributes:
+      label: Video Codec
+      options:
+        - "H.264"
+        - "HEVC / H.265"
+        - "MJPEG"
+        - "Not sure"
   - type: checkboxes
     id: works
     attributes:
       label: What works today?
       options:
-        - label: Live video in 2x2 grid & solo view
+        - label: Live video in grid & solo view
+        - label: Composite grid stream
+        - label: Continuous recording + compressed backup
         - label: Mobile PWA playback
         - label: Android TV playback
         - label: Two-way audio / siren backchannel
@@ -35,4 +46,4 @@ body:
     id: notes
     attributes:
       label: Notes or Sanitized go2rtc.yaml Snippet (no passwords/tokens!)
-      placeholder: "Share codec (H.264/HEVC), resolution, FPS, or any quirks."
+      placeholder: "Share resolution, FPS, or any quirks, and the stream URL format with credentials and IPs redacted."

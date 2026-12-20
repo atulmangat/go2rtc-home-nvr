@@ -23,9 +23,14 @@ streams:
   "Front Door":
     - "xiaomi://YOUR_MI_REGION:YOUR_MI_USER_ID:YOUR_PASS_TOKEN@YOUR_CAMERA_DID?model=chuangmi.camera.069a01&video=2"
 
-  # Example 2: Standard RTSP IP camera (Hikvision, Tapo, Reolink, Wyze, etc.)
+  # Example 2: Standard RTSP IP camera (Tapo, Wyze bridge, generic ONVIF cams)
   "Backyard":
     - "rtsp://username:password@192.168.1.51:554/stream1"
+
+  # Brand-specific RTSP paths (see docs/CAMERAS.md for details):
+  #   Reolink:    rtsp://username:password@CAM_IP:554/h264Preview_01_main
+  #   Hikvision:  rtsp://username:password@CAM_IP:554/Streaming/Channels/101
+  #   Dahua:      rtsp://username:password@CAM_IP:554/cam/realmonitor?channel=1&subtype=0
 
   "Driveway":
     - "rtsp://username:password@192.168.1.52:554/stream1"
