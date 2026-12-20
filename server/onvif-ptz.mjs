@@ -88,7 +88,7 @@ function wsSecurityHeader(username, password) {
     .update(Buffer.concat([nonceRaw, Buffer.from(created + String(password || ''), 'utf8')]))
     .digest('base64');
   return (
-    '<wsse:Security soap:mustUnderstand="1">' +
+    '<wsse:Security s:mustUnderstand="1">' +
     '<wsse:UsernameToken wsu:Id="UsernameToken-1">' +
     `<wsse:Username>${xmlEscape(username)}</wsse:Username>` +
     '<wsse:Password Type="http://docs.oasis-open.org/wss/2004/01/oasis-200401-soap-message-security-1.0#PasswordDigest">' +
@@ -245,6 +245,10 @@ export function classifyProducers(producers) {
   for (const p of producers) {
     const kind = classifyProducerUrl(p && typeof p === 'object' ? p.url : p);
     if (kind) return kind;
+    // Active go2rtc producers omit `url` and expose `format_name` instead (e.g. 'xiaomi/miss', 'rtsp')
+    const fmt = p && typeof p === 'object' && typeof p.format_name === 'string' ? p.format_name.toLowerCase() : '';
+    if (fmt.startsWith('xiaomi')) return 'xiaomi';
+    if (fmt === 'rtsp' || fmt === 'onvif') return 'onvif';
   }
   return false;
 }
@@ -348,7 +352,12 @@ export async function onvifSoapRequest(serviceUrl, bodyXml, target, { fetchImpl 
 function serviceUrlFromXAddr(xaddr, target) {
   try {
     const url = new URL(xaddr);
-    if (!url.hostname || url.hostname === '0.0.0.0') {
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    const expectedHost = hostForUrl(target.host).replace(/^\[|\]$/g, '').toLowerCase();
+    const gotHost = url.hostname.replace(/^\[|\]$/g, '').toLowerCase();
+    // Pin discovered XAddr to the configured camera host so a misconfigured/compromised
+    // camera cannot redirect Basic auth credentials to another host on the LAN.
+    if (!gotHost || gotHost === '0.0.0.0' || gotHost !== expectedHost) {
       url.hostname = hostForUrl(target.host).replace(/^\[|\]$/g, '');
       url.port = String(target.port);
       url.protocol = 'http:';

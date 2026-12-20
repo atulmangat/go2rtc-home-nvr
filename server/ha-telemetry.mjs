@@ -80,6 +80,7 @@ class MqttPublisher {
     this.connected = false;
     this.queue = [];
     this.reconnectTimer = null;
+    this.pingTimer = null;
     this.stopped = false;
     this.connect();
   }
@@ -100,6 +101,16 @@ class MqttPublisher {
       if (!this.connected && data.length >= 4 && (data[0] >> 4) === 2) {
         if (data[3] === 0) {
           this.connected = true;
+          if (this.pingTimer) clearInterval(this.pingTimer);
+          // Send MQTT PINGREQ every 45s (below keepAliveSec=60) so brokers do not drop idle connections
+          this.pingTimer = setInterval(() => {
+            if (this.connected && this.socket && !this.socket.destroyed) {
+              try {
+                this.socket.write(Buffer.from([0xc0, 0x00]));
+              } catch {}
+            }
+          }, 45000);
+          this.pingTimer.unref?.();
           if (typeof this.onReady === 'function') this.onReady();
           for (const [topic, payload] of this.queue.splice(0)) {
             this.publish(topic, payload);
@@ -111,6 +122,10 @@ class MqttPublisher {
     });
     const onDown = () => {
       this.connected = false;
+      if (this.pingTimer) {
+        clearInterval(this.pingTimer);
+        this.pingTimer = null;
+      }
       if (this.stopped) return;
       if (!this.reconnectTimer) {
         this.reconnectTimer = setTimeout(() => {
@@ -136,6 +151,7 @@ class MqttPublisher {
 
   stop() {
     this.stopped = true;
+    if (this.pingTimer) clearInterval(this.pingTimer);
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
     if (this.socket && !this.socket.destroyed) this.socket.destroy();
   }

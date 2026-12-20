@@ -222,7 +222,7 @@ Contributions and PRs are very welcome! Check [Issues](https://github.com/atulma
 - [x] **ONVIF PTZ support** in `server/lan-proxy.mjs` + `server/onvif-ptz.mjs` (pan/tilt for Reolink, Tapo, Hikvision, Dahua; hardware reports welcome)
 - [ ] **Intel QuickSync (QSV) & VAAPI** encoder presets in `server/grid-stream.mjs`
 - [x] **Linux `systemd` service templates** alongside `scripts/start-linux.sh`
-- [ ] **Home Assistant MQTT / webhook sensors** (camera online status, daily web viewer count, invalid login alerts)
+- [x] **Home Assistant MQTT / webhook sensors** (camera online status, daily web viewer count, invalid login alerts)
 - [x] **Dynamic N-camera grid layouts** (`1×1`, `2×2`, `3×2`, `3×3`, `4×4`, … up to 64 cameras)
 - [x] **Admin Control Panel (`/admin`)** for per-camera on/off and storage backend settings
 - [x] **Pluggable S3 (AWS/R2/MinIO/B2), WebDAV & rclone cloud backups** (zero npm dependencies)

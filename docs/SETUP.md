@@ -174,7 +174,7 @@ AQI_TIMEZONE=auto
 
 ---
 
-## 9. Optional: Home Assistant Telemetry (MQTT / Webhook)
+## 10. Optional: Home Assistant Telemetry (MQTT / Webhook)
 
 `server/lan-proxy.mjs` can publish lightweight telemetry for Home Assistant with **zero npm dependencies** (webhook POSTs use the built-in `fetch`, and MQTT is a minimal 3.1.1 publish-only client over `node:net`/`node:tls`):
 
