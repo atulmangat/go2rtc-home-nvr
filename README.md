@@ -51,7 +51,7 @@ Buy a $30 home security camera today and you're immediately trapped:
 | **Living-Room TV Monitor (`android-tv/`)** | 33 KB native Android TV app with hardware decoding, D-pad switching, 6-click siren, and a daily security HUD |
 | **Own Your Cloud Backups (`backup/backup-daemon.mjs`)** | Compresses 24/7 footage ~90% smaller (~1.5 GB/day for 4 cams) and uploads overnight to **Local/NAS, S3, Cloudflare R2, MinIO, WebDAV, or rclone** |
 
-> **Known limitations:** Long-term tested on one host so far (Windows 11, RTX 3060, 4× 1080p HEVC cameras); the Docker/CPU path works but has had less mileage. PTZ is currently Xiaomi-only (ONVIF PTZ is on the [roadmap](#roadmap)). Not a Frigate replacement — there is no built-in object detection or Home Assistant integration yet (only an optional YOLO11s overlay).
+> **Known limitations:** Long-term tested on one host so far (Windows 11, RTX 3060, 4× 1080p HEVC cameras); the Docker/CPU path works but has had less mileage. PTZ works on Xiaomi and standard ONVIF cameras; ONVIF hardware testing is still community-contributed (see [docs/CAMERAS.md](./docs/CAMERAS.md)). Not a Frigate replacement — there is no built-in object detection or Home Assistant integration yet (only an optional YOLO11s overlay).
 
 ---
 
@@ -127,7 +127,7 @@ Looking for a lightweight **Frigate alternative** or **free Blue Iris alternativ
 
 ## Camera Support
 
-Video, grid, backup and the TV/mobile apps work with any camera go2rtc can ingest. PTZ is Xiaomi-only today, and the siren needs a camera with a go2rtc-supported audio backchannel. See [docs/CAMERAS.md](./docs/CAMERAS.md) for the compatibility matrix and how to add or test your camera. **PRs adding camera support (ONVIF PTZ, new brands, compatibility reports) are very welcome.**
+Video, grid, backup and the TV/mobile apps work with any camera go2rtc can ingest. PTZ works on Xiaomi and standard ONVIF cameras (Reolink, Tapo, Hikvision, Dahua, etc.), and the siren needs a camera with a go2rtc-supported audio backchannel. See [docs/CAMERAS.md](./docs/CAMERAS.md) for the compatibility matrix and how to add or test your camera. **PRs adding camera support (new brands, ONVIF PTZ hardware reports, compatibility reports) are very welcome.**
 
 ---
 
@@ -218,7 +218,7 @@ Measured 24/7 on a Windows 11 desktop with an NVIDIA RTX 3060 running **4× 1080
 
 Contributions and PRs are very welcome! Check [Issues](https://github.com/atulmangat/go2rtc-home-nvr/issues) or [Discussions](https://github.com/atulmangat/go2rtc-home-nvr/discussions) to pick one up:
 
-- [ ] **ONVIF PTZ support** in `server/lan-proxy.mjs` (pan/tilt for Reolink, Tapo, Hikvision, Dahua)
+- [x] **ONVIF PTZ support** in `server/lan-proxy.mjs` + `server/onvif-ptz.mjs` (pan/tilt for Reolink, Tapo, Hikvision, Dahua; hardware reports welcome)
 - [ ] **Intel QuickSync (QSV) & VAAPI** encoder presets in `server/grid-stream.mjs`
 - [x] **Linux `systemd` service templates** alongside `scripts/start-linux.sh`
 - [ ] **Home Assistant MQTT / webhook sensors** (camera online status, daily web viewer count, invalid login alerts)
@@ -234,6 +234,7 @@ Contributions and PRs are very welcome! Check [Issues](https://github.com/atulma
 go2rtc-home-nvr/
 ├── server/
 │   ├── lan-proxy.mjs            # Authenticated reverse proxy, /admin APIs, security engine & telemetry
+│   ├── onvif-ptz.mjs            # Zero-dependency ONVIF PTZ client (ContinuousMove/Stop)
 │   ├── grid-stream.mjs          # Dynamic N-camera 20 fps NVENC/CPU compositor & stall reaper
 │   ├── nvr-config.mjs           # Shared runtime config store (camera toggles, layout math, storage)
 │   ├── yolo-overlay.mjs         # Optional real-time YOLO bounding-box overlay bridge
@@ -288,7 +289,7 @@ go2rtc-home-nvr/
 ## FAQ
 
 **Which cameras does it support?**
-Any camera [go2rtc](https://github.com/AlexxIT/go2rtc) can ingest: RTSP/ONVIF IP cameras (Hikvision, Reolink, Tapo, Wyze, and similar) and Xiaomi Mi Home cameras. Video, grid, backup and the apps are camera-agnostic; PTZ is Xiaomi-only today and the siren needs an audio backchannel. See [docs/CAMERAS.md](./docs/CAMERAS.md).
+Any camera [go2rtc](https://github.com/AlexxIT/go2rtc) can ingest: RTSP/ONVIF IP cameras (Hikvision, Reolink, Tapo, Wyze, and similar) and Xiaomi Mi Home cameras. Video, grid, backup and the apps are camera-agnostic; PTZ works on Xiaomi and ONVIF cameras and the siren needs an audio backchannel. See [docs/CAMERAS.md](./docs/CAMERAS.md).
 
 **Does it send my video to the cloud?**
 No. Live video stays on your LAN. The optional backup writes compressed clips to a folder you choose (`DRIVE_DIR`, for example a Google Drive, OneDrive or rclone mount). The optional weather/AQI widget only contacts Open-Meteo when you set `AQI_*` variables.

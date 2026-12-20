@@ -38,6 +38,12 @@ streams:
   # Example 3 (alternative): ONVIF camera. Any go2rtc source works here.
   # "Garage":
   #   - "onvif://username:password@192.168.1.54:80"
+  #
+  # PTZ note: Xiaomi cameras PTZ via go2rtc. Standard ONVIF PTZ cameras
+  # (Reolink, Tapo, Hikvision, Dahua, ...) configured above as onvif:// or
+  # plain rtsp:// also pan/tilt from the Mobile PWA: the proxy sends ONVIF
+  # ContinuousMove/Stop directly to the camera (same host, port 80 for
+  # rtsp:// sources unless ONVIF_PORT is set; see docs/CAMERAS.md).
 
   "Patio":
     - "rtsp://username:password@192.168.1.53:554/stream1"
