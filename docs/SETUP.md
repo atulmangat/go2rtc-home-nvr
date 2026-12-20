@@ -1,6 +1,6 @@
 # Setup & Deployment Guide
 
-This guide walks through setting up **go2rtc Home NVR** from scratch on Windows 10/11 (with optional Android TV app and Cloudflare Tunnel remote access).
+This guide walks through setting up **go2rtc Home NVR** from scratch on Windows 10/11 or bare-metal Linux (with optional Android TV app and Cloudflare Tunnel remote access).
 
 ---
 
@@ -76,7 +76,41 @@ This registers 4 scheduled tasks (`MiCameras-go2rtc`, `MiCameras-Proxy`, `MiCame
 
 ---
 
-## 5. Build & Install the Android TV App (33 KB APK)
+## 5. Headless Boot Autostart (Linux systemd)
+
+On Linux, `scripts/systemd/` holds templates for the same 4 services that `scripts/start-linux.sh` launches by hand: `go2rtc`, `server/lan-proxy.mjs`, `server/grid-stream.mjs`, and `backup/backup-daemon.mjs`. Each unit restarts on failure (`Restart=on-failure`) and writes to the systemd journal.
+
+Prerequisites are the same as for `scripts/start-linux.sh`: Node.js 20+ and FFmpeg on `PATH`, the `go2rtc` binary at `go2rtc/go2rtc`, and your config at `go2rtc/go2rtc.yaml`. Stop any `start-linux.sh` instance first, since both setups bind ports 1984 and 1985. Optional settings still come from `.env` in the repo root (`cp .env.example .env`); each unit loads that file when it exists.
+
+The unit files are templates with two placeholders: `__INSTALL_DIR__` (the absolute path to this repo) and `__NVR_USER__` (the account the services run as). That account must be able to write to the repo (`logs/`, `recordings/`, `server/api-key.txt`), so your own user is the simplest choice. Substitute both placeholders and install the rendered units:
+
+```bash
+cd "$HOME/go2rtc-home-nvr"   # adjust if you cloned elsewhere
+NVR_USER="$(id -un)"
+
+for unit in scripts/systemd/go2rtc-nvr-*.service; do
+  sed -e "s|__INSTALL_DIR__|$PWD|g" -e "s|__NVR_USER__|$NVR_USER|g" "$unit" \
+    | sudo tee "/etc/systemd/system/$(basename "$unit")" >/dev/null
+done
+
+sudo systemctl daemon-reload
+sudo systemctl enable --now go2rtc-nvr-go2rtc.service go2rtc-nvr-proxy.service go2rtc-nvr-grid.service go2rtc-nvr-backup.service
+```
+
+Check status and follow logs with:
+
+```bash
+systemctl status go2rtc-nvr-proxy.service
+journalctl -u go2rtc-nvr-proxy.service -f
+```
+
+To stop the services and remove autostart, run the same 4 unit names with `disable --now` instead of `enable --now`.
+
+Note: the Node units start Node through `/usr/bin/env node`, so `node` must be on the default systemd `PATH` (`/usr/local/bin` or `/usr/bin`). If `which node` prints a different path (for example an nvm install under your home directory), edit `ExecStart=` in the installed unit to that absolute path, then run `sudo systemctl daemon-reload` and restart the unit.
+
+---
+
+## 6. Build & Install the Android TV App (33 KB APK)
 
 ### Requirements
 - JDK 11+ (`javac`, `keytool`)
@@ -100,7 +134,7 @@ This registers 4 scheduled tasks (`MiCameras-go2rtc`, `MiCameras-Proxy`, `MiCame
 
 ---
 
-## 6. Remote Access Over HTTPS (Cloudflare Tunnel)
+## 7. Remote Access Over HTTPS (Cloudflare Tunnel)
 
 Never forward port `1985` directly on your router over plain HTTP. Use **Cloudflare Tunnel** (`cloudflared`) to terminate TLS 1.3 cleanly with zero open router ports:
 
@@ -112,7 +146,7 @@ Never forward port `1985` directly on your router over plain HTTP. Use **Cloudfl
 
 ---
 
-## 7. Optional: Local Weather / AQI HUD Widget
+## 8. Optional: Local Weather / AQI HUD Widget
 
 The local AQI/weather endpoint (`/api/aqi`) is **disabled by default** in the open-source release so no location coordinates are hardcoded. To enable it, set these environment variables before starting `lan-proxy.mjs`:
 
@@ -125,7 +159,7 @@ AQI_TIMEZONE=auto
 
 ---
 
-## 8. Optional: YOLO11s Object Detection Overlay
+## 9. Optional: YOLO11s Object Detection Overlay
 
 1. Create a Python virtual environment inside `yolo/`:
    ```powershell

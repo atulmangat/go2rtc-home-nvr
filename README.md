@@ -220,7 +220,7 @@ Contributions and PRs are very welcome! Check [Issues](https://github.com/atulma
 
 - [ ] **ONVIF PTZ support** in `server/lan-proxy.mjs` (pan/tilt for Reolink, Tapo, Hikvision, Dahua)
 - [ ] **Intel QuickSync (QSV) & VAAPI** encoder presets in `server/grid-stream.mjs`
-- [ ] **Linux `systemd` service templates** alongside `scripts/start-linux.sh`
+- [x] **Linux `systemd` service templates** alongside `scripts/start-linux.sh`
 - [ ] **Home Assistant MQTT / webhook sensors** (camera online status, daily web viewer count, invalid login alerts)
 - [x] **Dynamic N-camera grid layouts** (`1×1`, `2×2`, `3×2`, `3×3`, `4×4`, … up to 64 cameras)
 - [x] **Admin Control Panel (`/admin`)** for per-camera on/off and storage backend settings
@@ -257,7 +257,8 @@ go2rtc-home-nvr/
 │   ├── stop-all.ps1             # Cleanly stop all services
 │   ├── start-service.ps1        # Supervised single-service runner with auto-restart
 │   ├── install-autostart.ps1    # Windows Task Scheduler installer
-│   └── run-service-headless.vbs # Hidden window launcher for Task Scheduler
+│   ├── run-service-headless.vbs # Hidden window launcher for Task Scheduler
+│   └── systemd/                 # Linux systemd service templates (see docs/SETUP.md)
 ├── config/
 │   ├── go2rtc.yaml.example      # Sanitized loopback-only go2rtc config template
 │   ├── nvr-config.json.example  # Camera on/off & S3/WebDAV/rclone storage template
