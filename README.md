@@ -104,6 +104,7 @@ Exposing home security cameras to the internet requires real defense in depth:
 - **Persistent 3-Strike Lockout:** 3 invalid login attempts trigger an automatic **1-hour ban** (escalating to **24 hours** for repeat offenders), persisted across restarts in `server/auth-bans.json`, paired with `/24` subnet and global burst guards.
 - **CSWSH & CSRF Defense:** WebSocket upgrades are same-origin checked (`Origin` vs `Host`, falling back to `Sec-Fetch-Site`); state-changing API endpoints require authenticated sessions and strict headers (`CSP`, `HSTS`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`).
 - **Unique Host Telemetry:** Tracks daily unique web viewers via a privacy-preserving browser + IP signature, surfaced live on the Android TV HUD.
+- **Home Assistant Telemetry (Optional):** Publishes per-camera online/offline status, daily unique web viewer counts, and invalid login / lockout alerts via webhook POSTs (built-in `fetch`) or a minimal MQTT 3.1.1 publish client (`node:net`) with automatic Home Assistant MQTT discovery — still zero npm dependencies. See [docs/SETUP.md](docs/SETUP.md) section 9.
 
 > Full threat model and hardening checklist: [docs/SECURITY.md](./docs/SECURITY.md).
 

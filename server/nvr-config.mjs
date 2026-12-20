@@ -58,6 +58,24 @@ export const DEFAULT_CONFIG = Object.freeze({
       bin: process.env.RCLONE_BIN || 'rclone',
     },
   },
+  telemetry: {
+    enabled: process.env.HA_TELEMETRY_ENABLED === 'true',
+    // POST JSON telemetry to this URL (e.g. a Home Assistant webhook automation)
+    webhookUrl: process.env.HA_WEBHOOK_URL || '',
+    webhookHeaders: {},
+    // Minimal MQTT 3.1.1 publish client (no npm deps). Sensors auto-appear via MQTT discovery.
+    mqtt: {
+      host: process.env.MQTT_HOST || '',
+      port: Number(process.env.MQTT_PORT || 1883),
+      tls: process.env.MQTT_TLS === 'true',
+      username: process.env.MQTT_USERNAME || '',
+      password: process.env.MQTT_PASSWORD || '',
+    },
+    topicPrefix: process.env.HA_TOPIC_PREFIX || 'nvr',
+    deviceName: process.env.HA_DEVICE_NAME || 'go2rtc NVR',
+    deviceId: process.env.HA_DEVICE_ID || 'go2rtc_nvr',
+    intervalSec: Number(process.env.HA_TELEMETRY_INTERVAL_SEC || 60),
+  },
   // Map of cameraName -> { enabled: true, grid: true, record: true }
   // Any camera present in go2rtc but absent here defaults to all-enabled.
   cameras: {},
@@ -132,6 +150,40 @@ function mergeConfig(raw) {
     }
   }
 
+  if (raw.telemetry && typeof raw.telemetry === 'object') {
+    const t = raw.telemetry;
+    if (typeof t.enabled === 'boolean') base.telemetry.enabled = t.enabled;
+    if (typeof t.webhookUrl === 'string') base.telemetry.webhookUrl = t.webhookUrl.trim();
+    if (t.webhookHeaders && typeof t.webhookHeaders === 'object' && !Array.isArray(t.webhookHeaders)) {
+      const headers = {};
+      for (const [hk, hv] of Object.entries(t.webhookHeaders)) {
+        if (/^[\w-]{1,64}$/.test(hk) && typeof hv === 'string' && hv.length <= 256) headers[hk] = hv;
+      }
+      base.telemetry.webhookHeaders = headers;
+    }
+    if (t.mqtt && typeof t.mqtt === 'object') {
+      if (typeof t.mqtt.host === 'string') base.telemetry.mqtt.host = t.mqtt.host.trim();
+      if (Number.isFinite(Number(t.mqtt.port))) {
+        base.telemetry.mqtt.port = Math.max(1, Math.min(65535, Math.floor(Number(t.mqtt.port))));
+      }
+      if (typeof t.mqtt.tls === 'boolean') base.telemetry.mqtt.tls = t.mqtt.tls;
+      if (typeof t.mqtt.username === 'string') base.telemetry.mqtt.username = t.mqtt.username;
+      if (typeof t.mqtt.password === 'string') base.telemetry.mqtt.password = t.mqtt.password;
+    }
+    if (typeof t.topicPrefix === 'string' && t.topicPrefix.trim()) {
+      base.telemetry.topicPrefix = t.topicPrefix.trim();
+    }
+    if (typeof t.deviceName === 'string' && t.deviceName.trim()) {
+      base.telemetry.deviceName = t.deviceName.trim().slice(0, 80);
+    }
+    if (typeof t.deviceId === 'string' && t.deviceId.trim()) {
+      base.telemetry.deviceId = t.deviceId.trim().slice(0, 64);
+    }
+    if (Number.isFinite(Number(t.intervalSec))) {
+      base.telemetry.intervalSec = Math.max(10, Math.min(3600, Math.floor(Number(t.intervalSec))));
+    }
+  }
+
   if (raw.cameras && typeof raw.cameras === 'object' && !Array.isArray(raw.cameras)) {
     for (const [name, c] of Object.entries(raw.cameras)) {
       if (!name || typeof c !== 'object' || !c) continue;
@@ -171,6 +223,12 @@ export function saveNvrConfig(patch) {
       webdav: { ...current.storage.webdav, ...(patch?.storage?.webdav || {}) },
       rclone: { ...current.storage.rclone, ...(patch?.storage?.rclone || {}) },
     },
+    telemetry: {
+      ...current.telemetry,
+      ...(patch?.telemetry || {}),
+      mqtt: { ...current.telemetry.mqtt, ...(patch?.telemetry?.mqtt || {}) },
+      webhookHeaders: { ...current.telemetry.webhookHeaders, ...(patch?.telemetry?.webhookHeaders || {}) },
+    },
     cameras: patch?.cameras ? { ...current.cameras, ...patch.cameras } : current.cameras,
   });
 
@@ -183,6 +241,11 @@ export function saveNvrConfig(patch) {
   if (patch?.storage?.webdav?.password === '********' || patch?.storage?.webdav?.password === '') {
     if (current.storage.webdav.password) {
       next.storage.webdav.password = current.storage.webdav.password;
+    }
+  }
+  if (patch?.telemetry?.mqtt?.password === '********' || patch?.telemetry?.mqtt?.password === '') {
+    if (current.telemetry.mqtt.password) {
+      next.telemetry.mqtt.password = current.telemetry.mqtt.password;
     }
   }
 
@@ -199,6 +262,9 @@ export function redactNvrConfig(cfg) {
   if (out.storage.s3.secretAccessKey) out.storage.s3.secretAccessKey = '********';
   out.storage.webdav.hasPassword = Boolean(out.storage.webdav.password);
   if (out.storage.webdav.password) out.storage.webdav.password = '********';
+  out.telemetry.mqtt.hasPassword = Boolean(out.telemetry.mqtt.password);
+  if (out.telemetry.mqtt.password) out.telemetry.mqtt.password = '********';
+  if (out.telemetry.webhookUrl) out.telemetry.webhookUrl = out.telemetry.webhookUrl.replace(/\/[A-Za-z0-9_-]{12,}/g, '/…');
   return out;
 }
 

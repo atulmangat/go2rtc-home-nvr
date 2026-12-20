@@ -39,6 +39,22 @@
       "bin": "rclone"
     }
   },
+  "telemetry": {
+    "enabled": false,
+    "webhookUrl": "",
+    "webhookHeaders": {},
+    "mqtt": {
+      "host": "",
+      "port": 1883,
+      "tls": false,
+      "username": "",
+      "password": ""
+    },
+    "topicPrefix": "nvr",
+    "deviceName": "go2rtc NVR",
+    "deviceId": "go2rtc_nvr",
+    "intervalSec": 60
+  },
   "cameras": {
     "Front Door": { "enabled": true, "grid": true, "record": true },
     "Backyard": { "enabled": true, "grid": true, "record": true }
