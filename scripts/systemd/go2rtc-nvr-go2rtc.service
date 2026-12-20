@@ -1,0 +1,19 @@
+# go2rtc Home NVR: go2rtc media server (loopback only, 127.0.0.1:1984 / 127.0.0.1:8554)
+# Template: replace __INSTALL_DIR__ (absolute path to this repo) and
+# __NVR_USER__ (user the service runs as) at install time. See docs/SETUP.md.
+
+[Unit]
+Description=go2rtc Home NVR go2rtc server
+After=network.target
+
+[Service]
+Type=simple
+User=__NVR_USER__
+WorkingDirectory=__INSTALL_DIR__/go2rtc
+EnvironmentFile=-__INSTALL_DIR__/.env
+ExecStart=__INSTALL_DIR__/go2rtc/go2rtc -config __INSTALL_DIR__/go2rtc/go2rtc.yaml
+Restart=on-failure
+RestartSec=5s
+
+[Install]
+WantedBy=multi-user.target
